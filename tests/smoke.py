@@ -86,6 +86,15 @@ async def main():
                     [("how are you", r".")], "linked but PC off (falls back)")
         for when, on in [("2026-11-30T12:00:00", False), ("2026-12-01T12:00:00", True), ("2027-01-06T12:00:00", True), ("2027-01-07T12:00:00", False), ("2027-12-15T12:00:00", True)]:
             await season(p, when, on)
+        for role in ("user", "dev"):
+            b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"])
+            await c.add_init_script(f"localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-role','{role}')")
+            pg = await c.new_page(); asked = []
+            pg.on("request", lambda r: asked.append(r.url))
+            await pg.goto(URL); await pg.wait_for_timeout(1000)
+            on = await pg.evaluate("!!document.querySelector('studio-notes')")
+            check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
+            await b.close()
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

@@ -85,7 +85,7 @@ Current cache as of this handoff: **v=49**. `docs/STATE.md` always has the live 
 
 ## Dev vs user phones (v35)
 
-Braedon's phone = **dev** (`dumpling-role` = `dev`, set by 7 fast taps on the title; shows a DEV tag). Her phone = **user** (default, no tag). The two phones must NOT sync data (Braedon's call). Dev-only extras go behind `body.dev` / `isDev()`, never on her phone.
+Braedon's phone = **dev** (`dumpling-role` = `dev`, set by 7 fast taps on the title; shows a DEV tag). Her phone = **user** (default, no tag). The two phones must NOT sync data (Braedon's call). The studio notes button (`notes.js`, v48) is dev-only: it is the one other thing allowed to call out, and only from the dev phone. Never load it for a user phone, and never write its code in this repo. Dev-only extras go behind `body.dev` / `isDev()`, never on her phone.
 
 **Server (Nov 22 2026, Braedon's call):** Dumpling's brain runs on Braedon's own Windows PC (`server/`, Ollama local AI, Tailscale Funnel). This is the ONE allowed server. Still no AI company / outbound LLM API, no paid services, no npm packages. Each phone has its own key + memory; phones never share memory. Only Dumpling-to-Dumpling messages cross between phones. The app must keep working (old built-in replies) when the server is off. Setup job: `docs/jobs/dumpling-server.md`. **Transparency is required:** she is told when her phone links, she can always see ("what do you remember about me?") and wipe ("forget everything") what the brain keeps, and the server stores no chat logs. Never add anything that records her without her seeing it.
 
