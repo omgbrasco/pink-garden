@@ -66,6 +66,15 @@ async def main():
         ], "core commands")
         await phone(p, "localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-brain-v1',JSON.stringify({u:'http://127.0.0.1:9',k:'x',p:'user'}))",
                     [("how are you", r".")], "linked but PC off (falls back)")
+        for role in ("user", "dev"):
+            b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"])
+            await c.add_init_script(f"localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-role','{role}')")
+            pg = await c.new_page(); asked = []
+            pg.on("request", lambda r: asked.append(r.url))
+            await pg.goto(URL); await pg.wait_for_timeout(1000)
+            on = await pg.evaluate("!!document.querySelector('studio-notes')")
+            check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
+            await b.close()
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 
