@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 47;
+  const BUILD = 48;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -270,6 +270,13 @@
     document.body.classList.toggle("dev", isDev());
     const tag = document.getElementById("dev-tag");
     if (tag) tag.textContent = "DEV · v" + BUILD;
+    // The studio notes button is for the dev phone only. A user phone never even loads the file.
+    if (window.StudioNotes) window.StudioNotes.show(isDev());
+    else if (isDev() && !document.getElementById("studio-notes-js")) {
+      const s = document.createElement("script");
+      s.id = "studio-notes-js"; s.dataset.app = "dumpling"; s.src = "notes.js?v=" + BUILD;
+      document.head.appendChild(s);
+    }
   }
   (function armDevTaps() {
     const h = document.querySelector("#title h1");
