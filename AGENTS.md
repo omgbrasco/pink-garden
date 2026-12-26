@@ -55,7 +55,7 @@ docs/        # handoff for humans and coding agents
 4. Merge to `master` when Braedon says so (never `--force`).
 5. Tell Braedon: same URL, **force-quit the home-screen icon** (swipe the app away, tap again). Safari refresh is not enough. Dock **icon art** only updates if she deletes the icon and Add-to-Home-Screen again.
 
-Current cache as of this handoff: **v=48**. `docs/STATE.md` always has the live number.
+Current cache as of this handoff: **v=49**. `docs/STATE.md` always has the live number.
 
 ## Before every merge: smoke test
 
@@ -78,6 +78,10 @@ Current cache as of this handoff: **v=48**. `docs/STATE.md` always has the live 
 - Composer is **one glass pill**. Mic lives inside it. Do not bring back a separate mic button.
 - Keyboard lift (v32): `--kb` = `innerHeight - visualViewport.height`. **Do not subtract `visualViewport.offsetTop`.** iOS 26 reports it > 0 while the screen isn't actually shifted (WebKit bug 297779), which cancelled the lift and hid the "Say hi" box behind the keyboard. If iOS gives no keyboard size at all, `kbGuess` lifts to 45% of the screen. The ^ ∨ ✓ bar above the keyboard is iOS's own form bar and can't be removed from a web app.
 - `fitViewport()` in `app.js` used to force `--app-h` to `screen.height` on standalone iOS as a black-bar workaround. Removed in v23: it was overshooting the real visible screen on her 13 and pushing the whole tab bar off the bottom edge (invisible, composer sat flush at the very bottom). `--app-h` now just tracks `window.innerHeight`. If a black/pink bar comes back on either phone, do not re-add the `screen.height` snap blindly — get a screenshot first and check `visualViewport` values instead.
+
+## Christmas theme (v49)
+
+`isXmas()` in `app.js`: on by itself Dec 1 - Jan 6 every year, by the phone's own date, both gardens. It saves nothing. Pieces are separate layers: `assets/garden-xmas.webp` and `night-xmas.webp` share the exact canvas and crop of the garden art under them; `dumpling-xmas.webp` swaps in for the avatar; lights and snow are drawn in `buildXmas()`. Rebuild the art with `tools/xmas-art.js`.
 
 ## Dev vs user phones (v35)
 

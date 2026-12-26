@@ -1,0 +1,132 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Dumpling Christmas art</title>
+<!-- Draws the plush Christmas pieces (hats, antlers, snow) in code, to match the painted art.
+     Not part of the app. Rebuild the assets with: node tools/xmas-art.js -->
+<script>
+let seed = 7;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+// One fuzzy, softly lit plush piece. `draw(ctx)` fills its silhouette in local units.
+// ramp = [shadow, mid, light]; round = how puffy; len = fur length; m = local-to-canvas matrix.
+function plush(out, draw, m, o) {
+  const W = out.width, H = out.height, s = Math.hypot(m.a, m.b);
+  const mask = mk(W, H), mc = mask.getContext("2d");
+  mc.setTransform(m); mc.fillStyle = mc.strokeStyle = "#fff"; draw(mc);
+  // Height map: stacked blurs of the silhouette make it read as stuffed.
+  const hm = mk(W, H), hc = hm.getContext("2d", { willReadFrequently: true });
+  hc.fillStyle = "#000"; hc.fillRect(0, 0, W, H); hc.globalCompositeOperation = "lighter";
+  [1, .5, .22].forEach((k, i) => { hc.filter = `blur(${Math.max(.6, o.round * s * k)}px)`; hc.globalAlpha = [.5, .3, .2][i]; hc.drawImage(mask, 0, 0); });
+  if (o.folds) { hc.globalCompositeOperation = "source-over"; hc.filter = `blur(${8 * s}px)`; hc.globalAlpha = .2; hc.setTransform(m); hc.strokeStyle = "#000"; hc.lineWidth = 9; hc.lineCap = "round"; o.folds(hc); }
+  const hd = hc.getImageData(0, 0, W, H).data, md = mc.getImageData(0, 0, W, H).data;
+  const at = (x, y) => hd[(Math.min(H - 1, Math.max(0, y | 0)) * W + Math.min(W - 1, Math.max(0, x | 0))) * 4] / 255;
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (md[(y * W + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const k = o.round * s * 1.25, e = Math.max(1, 2 * s), amb = o.ambient || [255, 120, 190];
+  const shade = (x, y) => {
+    const gx = (at(x + e, y) - at(x - e, y)) / (2 * e) * k, gy = (at(x, y + e) - at(x, y - e)) / (2 * e) * k;
+    const n = Math.hypot(gx, gy, .75), nx = -gx / n, ny = -gy / n, nz = .75 / n;
+    let l = nx * -.42 + ny * -.62 + nz * .66;
+    l = Math.max(0, Math.min(1, .16 + l * .84));
+    let c = l < .5 ? mix(o.ramp[0], o.ramp[1], l * 2) : mix(o.ramp[1], o.ramp[2], (l - .5) * 2);
+    const rim = Math.max(0, 1 - nz) * Math.max(0, nx * .7 + ny * .5);   // coloured bounce light
+    return [mix(c, amb, rim * .42), nx, ny];
+  };
+  const c = out.getContext("2d"); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.lineCap = "round";
+  // Smooth shaded base first, so no gaps show between strands.
+  const base = mk(W, H), bc = base.getContext("2d"), bd = bc.createImageData(W, H);
+  for (let y = y0; y <= y1 + 1 && y < H; y++) for (let x = x0; x <= x1 + 1 && x < W; x++) {
+    const i = (y * W + x) * 4; if (!md[i + 3]) continue;
+    const col = shade(x, y)[0]; bd.data[i] = col[0]; bd.data[i + 1] = col[1]; bd.data[i + 2] = col[2]; bd.data[i + 3] = md[i + 3];
+  }
+  bc.putImageData(bd, 0, 0); c.drawImage(base, 0, 0);
+  const area = (x1 - x0) * (y1 - y0), L = o.len * s, count = Math.round(area / Math.max(1.4, L * .32) * (o.density || 1));
+  for (let i = 0; i < count; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0);
+    if (md[((y | 0) * W + (x | 0)) * 4 + 3] < 128) continue;
+    const [col, nx, ny] = shade(x, y), j = (rnd() - .5) * (o.grain || 26);
+    const a = Math.atan2(ny + .28, nx + .04) + (rnd() - .5) * 1.5, l = L * (.45 + rnd() * .8);
+    c.strokeStyle = `rgba(${col.map(v => Math.max(0, Math.min(255, v + j)) | 0)},.86)`;
+    c.lineWidth = Math.max(.6, (o.thick || 1.5) * s * (.6 + rnd() * .7));
+    c.beginPath(); c.moveTo(x, y);
+    c.quadraticCurveTo(x + Math.cos(a) * l * .5, y + Math.sin(a) * l * .5, x + Math.cos(a + .35) * l, y + Math.sin(a + .35) * l); c.stroke();
+  }
+  c.restore();
+}
+const softShadow = (out, draw, m, blur, color) => {
+  const c = out.getContext("2d"); c.save(); c.filter = `blur(${blur}px)`; c.setTransform(m); c.fillStyle = c.strokeStyle = color; draw(c); c.restore();
+};
+const RED = [[104, 6, 34], [214, 24, 58], [255, 92, 112]], WHITE = [[196, 150, 178], [250, 236, 240], [255, 255, 255]];
+const NIGHT_RED = [[62, 6, 26], [176, 22, 44], [232, 74, 82]], NIGHT_WHITE = [[104, 112, 146], [226, 216, 206], [255, 249, 236]];
+
+// Santa hat: brim centre is (0,0), brim is about 330 wide, tip flops to the right.
+const HAT = {
+  body: c => { c.beginPath(); c.moveTo(-142, 6); c.bezierCurveTo(-140, -92, -78, -214, 34, -232); c.bezierCurveTo(128, -244, 196, -186, 214, -98); c.bezierCurveTo(202, -82, 186, -80, 172, -88); c.bezierCurveTo(160, -128, 138, -148, 112, -146); c.bezierCurveTo(128, -104, 142, -52, 142, 6); c.closePath(); c.fill(); },
+  folds: c => { [[[-40, -40], [-14, -120], [52, -176]], [[104, -140], [84, -170], [44, -186]], [[60, -30], [70, -90], [92, -128]]].forEach(p => { c.beginPath(); c.moveTo(...p[0]); c.quadraticCurveTo(...p[1], ...p[2]); c.stroke(); }); },
+  brim: c => { c.lineWidth = 62; c.lineCap = "round"; c.beginPath(); c.moveTo(-138, 6); c.quadraticCurveTo(0, 36, 138, 6); c.stroke(); },
+  pom: c => { c.beginPath(); c.arc(196, -66, 40, 0, 7); c.fill(); }
+};
+function hat(out, x, y, w, deg, night, flip) {
+  const s = w / 340, m = new DOMMatrix().translate(x, y).rotate(deg).scale(flip ? -s : s, s);
+  const r = night ? NIGHT_RED : RED, wh = night ? NIGHT_WHITE : WHITE, amb = night ? [70, 120, 190] : [255, 120, 190];
+  softShadow(out, HAT.brim, new DOMMatrix([m.a, m.b, m.c, m.d, m.e + 2 * s, m.f + 20 * s]), 12 * s, night ? "rgba(30,24,40,.5)" : "rgba(110,40,80,.42)");
+  plush(out, HAT.body, m, { ramp: r, round: 52, len: 9, thick: 1.5, folds: HAT.folds, ambient: amb });
+  softShadow(out, HAT.pom, new DOMMatrix([m.a, m.b, m.c, m.d, m.e - 4 * s, m.f + 4 * s]), 8 * s, "rgba(70,0,24,.3)");
+  plush(out, HAT.brim, m, { ramp: wh, round: 26, len: 15, thick: 1.9, grain: 18, ambient: amb });
+  plush(out, HAT.pom, m, { ramp: wh, round: 26, len: 16, thick: 1.9, grain: 18, ambient: amb });
+}
+function antlers(out, x, y, w, deg) {
+  const s = w / 300, m = new DOMMatrix().translate(x, y).rotate(deg).scale(s, s);
+  const one = f => c => { c.lineCap = c.lineJoin = "round"; c.lineWidth = 34; c.beginPath(); c.moveTo(f * 62, 12); c.bezierCurveTo(f * 70, -50, f * 104, -90, f * 128, -168); c.stroke(); c.lineWidth = 29; c.beginPath(); c.moveTo(f * 84, -62); c.quadraticCurveTo(f * 50, -90, f * 48, -128); c.moveTo(f * 104, -98); c.quadraticCurveTo(f * 150, -98, f * 172, -124); c.stroke(); };
+  [1, -1].forEach(f => plush(out, one(f), m, { ramp: [[84, 36, 40], [168, 98, 72], [236, 176, 128]], round: 18, len: 9, thick: 1.6 }));
+}
+// Small pieces are drawn 3x bigger, then shrunk, so the fur stays fine.
+function small(out, x, y, w, f) {
+  const k = 3, r = w * 1.5, t = mk(r * 2 * k, r * 2 * k); f(t, r * k, r * k, w * k);
+  const c = out.getContext("2d"); c.save(); c.imageSmoothingQuality = "high"; c.drawImage(t, x - r, y - r, r * 2, r * 2); c.restore();
+}
+function redNose(out, x, y, r) {
+  const c = out.getContext("2d");
+  let g = c.createRadialGradient(x, y, r * .6, x, y, r * 2.6); g.addColorStop(0, "rgba(255,60,70,.55)"); g.addColorStop(1, "rgba(255,60,70,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.6, 0, 7); c.fill();
+  g = c.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r); g.addColorStop(0, "#ff8d8d"); g.addColorStop(.45, "#ee2740"); g.addColorStop(1, "#a40526");
+  c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r * 1.12, r, .1, 0, 7); c.fill();
+  c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.ellipse(x - r * .34, y - r * .4, r * .26, r * .17, -.5, 0, 7); c.fill();
+}
+const snow = (out, draw, night, round, amb) => plush(out, draw, new DOMMatrix(), {
+  ramp: night ? [[40, 62, 108], [122, 152, 198], [214, 228, 248]] : [[190, 128, 200], [246, 214, 240], [255, 253, 255]],
+  round, len: 5, thick: 2, grain: 14, ambient: amb || (night ? [60, 100, 170] : [255, 140, 205]) });
+const blobs = list => c => { c.beginPath(); list.forEach(b => { c.moveTo(b[0] + b[2], b[1]); c.ellipse(b[0], b[1], b[2], b[3], (b[4] || 0) * Math.PI / 180, 0, 7); }); c.fill(); };
+
+async function build() {
+  const done = {};
+  // 1. Dumpling wearing the hat (same width as dumpling-avatar.webp, taller for the hat).
+  const av = await load("../assets/dumpling-avatar.webp"), top = 190, a = mk(av.width, av.height + top);
+  a.getContext("2d").drawImage(av, 0, top);
+  hat(a, av.width * .485, top + 92, 372, -7);
+  done["dumpling-xmas"] = a;
+  // 2. Pink garden layer: same canvas as garden.webp, so it lines up like moon.webp does.
+  const g = mk(1536, 1024);
+  const H = (x, y, w, deg, flip) => small(g, x, y, w, (t, tx, ty, tw) => hat(t, tx, ty, tw, deg, false, flip));
+  H(240, 338, 104, -2); H(1384, 416, 150, 4); H(1186, 636, 92, -8);
+  H(530, 432, 124, -9, true); H(946, 388, 118, -14);
+  small(g, 806, 512, 128, (t, x, y, w) => antlers(t, x, y, w, 5)); redNose(g, 778, 668, 14);
+  H(667, 798, 82, -2, true);
+  done["garden-xmas"] = g;
+  // 3. Night garden layer: hat on the painted dumpling, snow on his rock.
+  const n = mk(1536, 1024);
+  snow(n, blobs([[330, 728, 110, 26, -9], [450, 742, 120, 36, -4], [590, 776, 120, 26, 3], [740, 782, 150, 24], [890, 772, 130, 28, -2], [1010, 746, 110, 36, 4], [1120, 752, 100, 28, 10], [1210, 786, 66, 24, 24], [520, 796, 44, 22], [820, 800, 60, 20], [1060, 782, 60, 26, 6]]), true, 24);
+  const nc = n.getContext("2d");
+  nc.save(); nc.globalCompositeOperation = "source-atop"; nc.filter = "blur(14px)"; nc.fillStyle = "rgba(14,26,58,.62)"; nc.beginPath(); nc.ellipse(730, 756, 280, 26, 0, 0, 7); nc.fill(); nc.restore();
+  nc.save(); nc.globalCompositeOperation = "destination-out"; nc.filter = "blur(1.5px)";   // he sits in the snow, not under it
+  blobs([[715, 600, 288, 161], [716, 700, 240, 60], [623, 747, 41, 26], [859, 735, 40, 27]])(nc); nc.restore();
+  hat(n, 716, 366, 330, -7, true);
+  done["night-xmas"] = n;
+  // 4. Snow bank along the bottom of the screen.
+  const b = mk(1200, 300);
+  snow(b, blobs([[120, 250, 260, 120], [430, 290, 260, 130], [760, 262, 270, 122], [1080, 270, 260, 140], [600, 330, 900, 120], [-60, 280, 200, 110], [1260, 290, 200, 120]]), false, 46);
+  done["snow-xmas"] = b;
+  const out = {}; for (const k in done) out[k] = done[k].toDataURL("image/webp", .86); return out;
+}
+</script>
