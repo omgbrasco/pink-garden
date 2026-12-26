@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 47;
+  const BUILD = 49;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -25,7 +25,11 @@
   const ROLE_KEY = "dumpling-role"; // "dev" on Braedon's phone; anything else = her (user)
   // What's new card: add one entry per update she'd notice. Each step is two short lines, no paragraphs.
   // She sees the newest entry she hasn't seen yet, once. `show: "menu"` makes the last button open the menu.
+  // `when` (optional) hides an entry outside its season.
   const NEWS = [
+    { v: 49, when: isXmas, steps: [
+      ["Happy holidays! 🎄", "I got a hat. So did my friends."]
+    ] },
     { v: 47, show: "notify", steps: [
       ["Notes can buzz you now 🔔", "When Braedon sends you a note, your phone gets a notification."],
       ["Want that?", "Tap below, then tap Allow."]
@@ -63,7 +67,14 @@
     [17, 22, ["cozy time", "pretty sky", "dinner?", "long day?"]],
     [22, 29, ["sleepy 🌙", "zzz...", "bedtime?", "night night"]]
   ];
+  const XMAS_THOUGHTS = ["jingle jingle 🔔", "cocoa? ☕", "snow! ❄️", "nice hat, me", "cozy season 🎄", "*catches snowflake*", "cookies?"];
+  // Christmas theme: on by itself from Dec 1 through Jan 6 (this phone's date), every year. Nothing is saved.
+  function isXmas() {
+    const d = new Date(), m = d.getMonth();
+    return m === 11 || (m === 0 && d.getDate() <= 6);
+  }
   function idleThought() {
+    if (isXmas() && Math.random() < 0.4) return pick(XMAS_THOUGHTS);
     const h = new Date().getHours();
     const hh = h < 5 ? h + 24 : h;
     const slot = IDLE_BY_HOUR.find(function (r) { return hh >= r[0] && hh < r[1]; });
@@ -155,7 +166,7 @@
   setTimeout(checkReminders, 1600);
   setInterval(checkReminders, 20000);
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") setTimeout(checkReminders, 600);
+    if (document.visibilityState === "visible") { setTimeout(checkReminders, 600); applyXmas(); }
   });
 
   els.form.addEventListener("submit", onSubmit);
@@ -474,6 +485,68 @@
       r.setProperty("--wash", "#ff9ec830");
     }
     document.body.classList.toggle("night", play.night);
+    applyXmas();
+  }
+  // Puts the Christmas pieces on (or takes them off). Each picture swaps in only once it has loaded,
+  // so a missing file just means no hat, never a missing Dumpling.
+  function applyXmas() {
+    const on = isXmas(), box = document.getElementById("xmas"), art = document.getElementById("xmas-art");
+    if (!box || !art) return;
+    const scene = "assets/" + (play.skin === "blue" ? "night" : "garden") + "-xmas.webp?v=" + BUILD;
+    document.body.classList.toggle("xmas", on);
+    box.hidden = !on;
+    if (!on) { art.hidden = true; box.innerHTML = ""; }
+    else {
+      if (!box.firstChild) buildXmas(box);
+      if (art.getAttribute("src") !== scene) {
+        art.hidden = true;
+        art.onload = function () { art.hidden = !isXmas(); };
+        art.src = scene;
+      } else if (art.complete && art.naturalWidth) art.hidden = false;
+    }
+    const plain = "assets/dumpling-avatar.webp?v=" + BUILD, hat = "assets/dumpling-xmas.webp?v=" + BUILD;
+    const wear = function (src) {
+      document.querySelectorAll('img[src^="assets/dumpling-"]').forEach(function (i) {
+        if (i.getAttribute("src") !== src) i.src = src;
+      });
+    };
+    if (!on) { wear(plain); return; }
+    const img = new Image();
+    img.onload = function () { if (isXmas()) wear(hat); };
+    img.src = hat;
+  }
+  function buildXmas(box) {
+    const COL = [["#ff9aa8", "#f0284a"], ["#fff3b8", "#ffc02e"], ["#c4ffd9", "#2fcf7c"], ["#ffd3ee", "#ff5eb8"], ["#d4f1ff", "#4bb4ff"]];
+    let defs = "", wire = "M-6 4", bulbs = "";
+    COL.forEach(function (c, i) {
+      defs += '<radialGradient id="xb' + i + '" cx=".36" cy=".34" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".28" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></radialGradient>' +
+        '<radialGradient id="xg' + i + '"><stop offset="0" stop-color="' + c[1] + '" stop-opacity=".75"/><stop offset="1" stop-color="' + c[1] + '" stop-opacity="0"/></radialGradient>';
+    });
+    // Three swags of wire across a 390-wide strip, five bulbs on each.
+    let n = 0;
+    [[-6, 4, 128, 10, 34], [128, 10, 262, 8, 38], [262, 8, 396, 2, 34]].forEach(function (s) {
+      const cx = (s[0] + s[2]) / 2, cy = (s[1] + s[3]) / 2 + s[4];
+      wire += " Q" + cx + " " + cy + " " + s[2] + " " + s[3];
+      for (let k = 0; k < 5; k++) {
+        const t = (k + 0.5) / 5, u = 1 - t, c = n++ % COL.length;
+        const x = u * u * s[0] + 2 * u * t * cx + t * t * s[2], y = u * u * s[1] + 2 * u * t * cy + t * t * s[3];
+        bulbs += '<g transform="translate(' + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + ((t - 0.5) * -26).toFixed(0) + ')">' +
+          '<circle class="glow" cy="11" r="17" fill="url(#xg' + c + ')" style="animation-delay:-' + (c * 0.9) + 's"/>' +
+          '<rect x="-2.6" y="-1" width="5.2" height="6" rx="1.6" fill="#1f5a43"/>' +
+          '<path d="M0 19.5C-6 15.5-5.4 4.5 0 4.5S6 15.5 0 19.5Z" fill="url(#xb' + c + ')"/></g>';
+      }
+    });
+    let html = '<svg class="lights" viewBox="0 0 390 60"><defs>' + defs + '</defs><path d="' + wire + '" fill="none" stroke="#174a38" stroke-width="2.2"/>' + bulbs + "</svg>";
+    for (let i = 0; i < 34; i++) {
+      const z = Math.random(), big = z > 0.86, size = big ? 13 + Math.random() * 5 : 3 + z * 5, dur = 17 - z * 8 + Math.random() * 3;
+      html += '<i class="flake' + (big ? " big" : "") + '" style="left:' + (Math.random() * 100).toFixed(1) + "%;width:" + size.toFixed(1) + "px;height:" + size.toFixed(1) +
+        "px;opacity:" + (0.55 + z * 0.4).toFixed(2) + ";--sway:" + (Math.random() * 60 - 30).toFixed(0) + "px;animation-duration:" + dur.toFixed(1) +
+        "s;animation-delay:-" + (Math.random() * dur).toFixed(1) + 's">' +
+        (big ? '<svg viewBox="-12 -12 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">' + [0, 60, 120].map(function (a) {
+          return '<path transform="rotate(' + a + ')" d="M0-10V10M-3-8 0-5 3-8M-3 8 0 5 3 8"/>';
+        }).join("") + "</svg>" : "") + "</i>";
+    }
+    box.innerHTML = html + '<div class="bank"></div>';
   }
 
   function add(who, text, extra) {
@@ -652,6 +725,10 @@
       setMoon(col);
       if (play.skin === "blue") return "Moon's " + col + " now. You'll see it in the pink garden.";
       return "Moon's " + col + " now. Cute.";
+    }
+    if (/\b(merry (christmas|xmas)|happy holidays|feliz navidad)\b/.test(s)) {
+      chatty = true;
+      return pick(["Merry Christmas! 🎄 You're my favorite present.", "Merry Christmas! 🎄 Cocoa time? ☕", "Merry Christmas to you! *jingles hat*"]);
     }
     if (/\b(hello+|hi+|hey+|hiya|yo+)\b/.test(s)) {
       chatty = true;
@@ -1368,7 +1445,7 @@
     if (!els.news) return;
     let seen = 0;
     try { seen = parseInt(localStorage.getItem(SEEN_KEY) || "0", 10) || 0; } catch (e) {}
-    const unseen = NEWS.filter(function (n) { return n.v > seen; });
+    const unseen = NEWS.filter(function (n) { return n.v > seen && (!n.when || n.when()); });
     if (!unseen.length) return false;
     newsItem = unseen[unseen.length - 1];
     newsStep = 0;

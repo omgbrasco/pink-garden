@@ -1,4 +1,4 @@
-const VER = "dumpling-v47";
+const VER = "dumpling-v49";
 const V = VER.replace("dumpling-v", "");
 const PRECACHE = [
   "./",
@@ -10,7 +10,11 @@ const PRECACHE = [
   "assets/garden.webp?v=" + V,
   "assets/moon.webp?v=" + V,
   "assets/dumpling-avatar.webp?v=" + V,
-  "assets/dumpling-icon.png?v=" + V
+  "assets/dumpling-icon.png?v=" + V,
+  "assets/dumpling-xmas.webp?v=" + V,
+  "assets/garden-xmas.webp?v=" + V,
+  "assets/night-xmas.webp?v=" + V,
+  "assets/snow-xmas.webp?v=" + V
 ];
 self.addEventListener("install", e => {
   e.waitUntil(

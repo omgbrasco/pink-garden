@@ -44,6 +44,24 @@ async def phone(p, init, steps, label):
     check(not errs, f"[{label}] no page errors {errs[:2]}")
     await b.close()
 
+async def season(p, when, on):
+    """Christmas theme: on Dec 1 - Jan 6, gone after, and it never touches what's saved on the phone."""
+    saved = {"dumpling-seen-v1": "999", "dumpling-note-day": when[:10],
+             "dumpling-play-v1": json.dumps({"moon": "teal", "sky": "", "night": True, "skin": "pink", "homePink36": True}, separators=(",", ":")),
+             "dumpling-chat-v1": json.dumps([{"who": "me", "text": "hi", "t": 1}], separators=(",", ":")),
+             "dumpling-list-v1": json.dumps([{"id": "a", "text": "milk", "done": False, "t": 1}], separators=(",", ":"))}
+    b = await p.chromium.launch()
+    c = await b.new_context(**p.devices["iPhone 13"])
+    pg = await c.new_page()
+    await pg.clock.set_fixed_time(when)
+    await pg.add_init_script("window.S=" + json.dumps(saved) + ";for(const k in S)localStorage.setItem(k,S[k])")
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
+    got = await pg.evaluate("[document.body.classList.contains('xmas'), document.querySelector('#buddy img').src.includes('dumpling-xmas'), !document.getElementById('xmas-art').hidden, !document.getElementById('xmas').hidden]")
+    check(got == [on] * 4, f"[christmas {when[:10]}] theme {'on' if on else 'off'} {got}")
+    after = await pg.evaluate("Object.keys(S).map(k=>[k,localStorage.getItem(k)])")
+    check(dict(after) == saved, f"[christmas {when[:10]}] chats, list and settings unchanged")
+    await b.close()
+
 async def main():
     static_checks()
     today = "new Date().toISOString().slice(0,10)"
@@ -66,6 +84,8 @@ async def main():
         ], "core commands")
         await phone(p, "localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-brain-v1',JSON.stringify({u:'http://127.0.0.1:9',k:'x',p:'user'}))",
                     [("how are you", r".")], "linked but PC off (falls back)")
+        for when, on in [("2026-11-30T12:00:00", False), ("2026-12-01T12:00:00", True), ("2027-01-06T12:00:00", True), ("2027-01-07T12:00:00", False), ("2027-12-15T12:00:00", True)]:
+            await season(p, when, on)
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

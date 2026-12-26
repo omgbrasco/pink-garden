@@ -6,6 +6,8 @@ Live: https://omgbrasco.github.io/pink-garden/
 
 Girlfriend gift. Fun/public. Not NSFW. Not Aria.
 
+Cache **v49** (`BUILD = 49`, SW `dumpling-v49`). v49: Christmas theme, Dec 1 - Jan 6, by itself every year (v48 is the notes button, PR 26). See CHANGELOG.
+
 Cache **v47** (`BUILD = 47`, SW `dumpling-v47`). v47: notifications for notes (`/push`, `dumpling-push-v1`). See CHANGELOG.
 
 Cache **v46** (`BUILD = 46`, SW `dumpling-v46`). v46: names from the PC. See CHANGELOG.
