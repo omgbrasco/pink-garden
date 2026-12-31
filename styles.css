@@ -28,6 +28,8 @@ body.skin-blue {
   --ui-seg: rgba(255,143,197,.1);
   --ui-chip: rgba(255,143,197,.16);
 }
+/* The studio kit's screen and rows (kit.js) wear the garden's colors, in both skins. */
+body { --kit-act: #d42a8c; --kit-on: #fff; --kit-bg: var(--ui-bg); --kit-ink: var(--ui-fg); --kit-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
 /* iPhone 13 ~390x844. 16 Pro ~402x874. Pro Max ~440x956. Safe-area env() covers notch vs island. */
 @media (min-height: 860px) {
   :root {
@@ -673,7 +675,7 @@ body.skin-blue .s-group h3 { color: #ff9ecf; opacity: .85; }
 #xmas .bank {
   position: absolute; left: -15%; right: -15%; bottom: -2px;
   height: calc(var(--safe-b) + 134px);
-  background: url("assets/snow-xmas.webp?v=49") center top / 100% 100% no-repeat;
+  background: url("assets/snow-xmas.webp?v=50") center top / 100% 100% no-repeat;
 }
 body.skin-blue #xmas .bank { display: none; }
 body.night #xmas .bank { filter: brightness(.72) saturate(1.2); }

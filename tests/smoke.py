@@ -22,6 +22,8 @@ def static_checks():
     check(f"dumpling-v{build}" in sw, f"service worker cache matches BUILD {build}")
     vs = set(re.findall(r"\?v=(\d+)", idx))
     check(vs == {build}, f"index.html ?v= all equal BUILD ({sorted(vs)})")
+    check(set(re.findall(r"\?v=(\d+)", css)) <= {build}, "styles.css ?v= all equal BUILD")
+    check('"kit.js?v=" + V' in sw and "stats: false" in app, "the studio kit is saved for offline and sends nothing")
     check("backdrop-filter" not in css, "no blur (backdrop-filter) in styles.css")
 
 async def phone(p, init, steps, label):
@@ -33,6 +35,10 @@ async def phone(p, init, steps, label):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.goto(URL)
     await pg.wait_for_timeout(1500)
+    # A phone nobody has used gets the add-to-your-phone screen, once. A phone with anything saved never does.
+    add = await pg.evaluate("!!document.querySelector('.kit-add[open]')")
+    check(add == (label == "brand new phone"), f"[{label}] add-to-phone screen: {add}")
+    if add: await pg.click(".kit-add > button:last-of-type")
     # Clear any card (what's-new or daily note) the way she would.
     for _ in range(4):
         if await pg.evaluate("!document.getElementById('news').hidden"):
@@ -60,6 +66,27 @@ async def season(p, when, on):
     check(got == [on] * 4, f"[christmas {when[:10]}] theme {'on' if on else 'off'} {got}")
     after = await pg.evaluate("Object.keys(S).map(k=>[k,localStorage.getItem(k)])")
     check(dict(after) == saved, f"[christmas {when[:10]}] chats, list and settings unchanged")
+    await b.close()
+
+async def maker(p):
+    """Maker mode at the bottom of Settings is dev mode: hidden until five taps on the version line, and nothing else saved changes."""
+    b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"]); pg = await c.new_page(); out = []
+    pg.on("request", lambda r: out.append(r.url) if not r.url.startswith(URL.rsplit("/", 1)[0]) else None)
+    await pg.goto(URL); await pg.evaluate("localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-list-v1','[{\"id\":\"a\",\"text\":\"milk\",\"done\":false,\"t\":1}]')")
+    await pg.reload(); await pg.wait_for_timeout(1000)
+    if await pg.evaluate("!document.getElementById('news').hidden"): await pg.click("#news-go")
+    row = "#kit-rows [data-kit=maker]"
+    state = "[document.querySelector('%s').hidden, localStorage.getItem('dumpling-role'), document.body.classList.contains('dev')]" % row
+    check(await pg.evaluate(state) == [True, None, False], "maker mode hidden and off on a user phone")
+    await pg.evaluate("for (let i = 0; i < 5; i++) document.querySelector('#kit-rows .kit-ver').click()")
+    await pg.evaluate(f"document.querySelector('{row}').click()")
+    check(await pg.evaluate(state) == [False, "dev", True], "five taps, then the switch: dev mode on")
+    await pg.evaluate(f"document.querySelector('{row}').click()")
+    check(await pg.evaluate(state) == [False, None, False], "the switch again: dev mode off")
+    await pg.evaluate("for (let i = 0; i < 7; i++) document.querySelector('#title h1').click()")
+    check(await pg.evaluate(state + ".concat(document.querySelector('%s').getAttribute('aria-checked'))" % row) == [False, "dev", True, "true"], "seven taps on the title still work, and the switch agrees")
+    check(await pg.evaluate("JSON.parse(localStorage.getItem('dumpling-list-v1'))[0].text") == "milk", "her list is untouched")
+    check(not out, f"nothing sent anywhere {out[:2]}")
     await b.close()
 
 async def main():
@@ -95,6 +122,7 @@ async def main():
             on = await pg.evaluate("!!document.querySelector('studio-notes')")
             check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
             await b.close()
+        await maker(p)
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

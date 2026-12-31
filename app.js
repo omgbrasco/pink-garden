@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 49;
+  const BUILD = 50;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -136,6 +136,10 @@
 
   if (!els.log || !els.box || !els.form || !els.buddy || !els.stage || !els.sky) return;
 
+  // Nobody has used Dumpling in this browser yet. Read before the first save below.
+  const firstVisit = (function () {
+    try { return !Object.keys(localStorage).some(function (k) { return k.indexOf("dumpling-") === 0; }); } catch (e) { return false; }
+  })();
   const play = loadPlay();
   savePlay();
   const history = loadHistory();
@@ -289,6 +293,10 @@
       document.head.appendChild(s);
     }
   }
+  function setDev(on) {
+    try { if (on) localStorage.setItem(ROLE_KEY, "dev"); else localStorage.removeItem(ROLE_KEY); } catch (e) {}
+    applyRole();
+  }
   (function armDevTaps() {
     const h = document.querySelector("#title h1");
     if (!h) return;
@@ -298,14 +306,29 @@
       taps = taps.filter(function (t) { return now - t < 3000; }).concat(now);
       if (taps.length < 7) return;
       taps = [];
-      try {
-        if (isDev()) localStorage.removeItem(ROLE_KEY); else localStorage.setItem(ROLE_KEY, "dev");
-      } catch (e) {}
-      applyRole();
+      const on = !isDev(), row = document.querySelector("#kit-rows [data-kit=maker]");
+      setDev(on);
+      if (row) { row.hidden = false; if ((row.getAttribute("aria-checked") === "true") !== on) row.click(); }
       showThought(isDev() ? "dev mode on 🛠" : "dev mode off", false, 2500);
     });
   })();
   applyRole();
+  // The studio's kit (kit.js, a copy: change it in studio-app). It adds the add-to-your-phone screen for a first visit in a
+  // phone's browser, and at the bottom of Settings a version line: five taps show the Maker mode switch, which is dev mode.
+  // stats: false = it sends nothing, ever. If it fails to load, Dumpling runs without it.
+  import("./kit.js?v=" + BUILD).then(function (m) {
+    const box = document.getElementById("kit-rows");
+    // dumpling-role stays the one truth for dev mode; the kit's own switch starts from it.
+    try { localStorage.setItem("dumpling.kit", JSON.stringify(Object.assign({}, JSON.parse(localStorage.getItem("dumpling.kit") || "{}"), { maker: isDev() }))); } catch (e) {}
+    const K = m.kit({ id: "dumpling", name: "Dumpling", sw: false, stats: false, build: String(BUILD) });
+    const rows = K.rows();
+    rows.forEach(function (r) {
+      if (r.dataset.kit === "maker") r.addEventListener("click", function () { setDev(K.maker()); });
+      box.appendChild(r);
+    });
+    box.appendChild(K.version());
+    K.begin({ first: firstVisit });
+  }).catch(function () {});
   // Message thread: tapping the box slides the chat up into a full thread so nothing gets cut off.
   // Close with the ⌄ button, a swipe down on the header, or a tap on the garden above.
   var threadOpen = false;
@@ -1707,12 +1730,22 @@
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("./sw.js?v=" + BUILD).then(function (reg) {
       reg.update();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
     }).catch(function () {});
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
+    // A new version swaps in only while the app is out of sight, and never over words still being typed or recorded.
+    let had = !!navigator.serviceWorker.controller, waiting = false;
+    function swap() {
+      if (!waiting || !document.hidden || busy || els.box.value.trim() || (els.fbText && els.fbText.value.trim()) || listening || fbRecording) return;
       if (sessionStorage.getItem("dumpling-reloaded-" + BUILD)) return;
       sessionStorage.setItem("dumpling-reloaded-" + BUILD, "1");
       location.reload();
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!had) { had = true; return; } // the very first install is not an update
+      waiting = true;
+      swap();
     });
+    document.addEventListener("visibilitychange", swap);
   }
 
   /* ============ countdowns (local only): "countdown to our trip on Dec 20" ============ */

@@ -6,6 +6,8 @@ Live: https://omgbrasco.github.io/pink-garden/
 
 Girlfriend gift. Fun/public. Not NSFW. Not Aria.
 
+Cache **v50** (`BUILD = 50`, SW `dumpling-v50`). v50: the studio's standard pieces (`kit.js`): add-to-phone screen on a first visit, version line + Maker mode in Settings, updates out of sight. See CHANGELOG.
+
 Cache **v49** (`BUILD = 49`, SW `dumpling-v49`). v49: Christmas theme, Dec 1 - Jan 6, by itself every year. See CHANGELOG.
 
 Cache **v48** (`BUILD = 48`, SW `dumpling-v48`). v48: studio notes button on the dev phone only (`notes.js`). See CHANGELOG.
