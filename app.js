@@ -168,6 +168,7 @@
     dailySeen: function () { try { return localStorage.getItem(NOTE_KEY) === todayStr(); } catch (e) { return true; } },
     markDaily: function () { try { localStorage.setItem(NOTE_KEY, todayStr()); } catch (e) {} },
     send: function (msg) { return brainFetch("/send", msg, 15000); },
+    refresh: refreshNames,
     hush: function () { hideThought(); hideSpeech(); },
     say: function (text, ms) { holdUntil = Date.now() + (ms || 6000); if (play.skin === "blue") showSpeech(text, false, ms); else showThought(text, false, ms); }
   }) : null;

@@ -66,6 +66,7 @@ window.DumplingLetters = function (api) {
     post.setAttribute("aria-hidden", n ? "false" : "true");
     $("post-n").textContent = n; $("post-n").hidden = n < 2;
     $("write-to").textContent = "Write to " + api.to();
+    if (api.canSchedule()) $("wr-when").hidden = false;
     drawJar();
     const total = kept().length;
     $("dr-notes-n").textContent = total; $("dr-notes-n").hidden = !total;
@@ -191,6 +192,7 @@ window.DumplingLetters = function (api) {
     try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d && !text.value) { text.value = d.text || ""; if (PAPERS.includes(d.paper)) paper = d.paper; stamp = d.stamp % STAMPS || 0; } } catch (e) {}
     when = 0; day.value = ""; day.min = dayOf(morning(1)); day.max = dayOf(morning(365));
     $("wr-when").hidden = !api.canSchedule();
+    api.refresh(); // the PC may have been unreachable when the app opened; paint() shows the days once it answers
     writer.hidden = false;
     renderWriter();
     text.focus({ preventScroll: true }); // inside the tap, so iPhone brings the keyboard up

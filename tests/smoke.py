@@ -2,7 +2,7 @@
    python3 -m http.server 8765 &   then   python3 tests/smoke.py
 Fails if the app crashes on any kind of first open, or if a core command stops answering.
 Needs: pip install playwright && python -m playwright install chromium"""
-import asyncio, datetime, json, os, re, shutil, subprocess, sys, tempfile
+import asyncio, datetime, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 from playwright.async_api import async_playwright
 
 URL = os.environ.get("DUMPLING_URL", "http://localhost:8765/index.html")
@@ -96,6 +96,9 @@ async def notes(p):
     """Two phones and the real server (no AI needed): a note goes out sealed, is opened, hearted, and nothing older changes."""
     data = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, "server"), data, dirs_exist_ok=True, ignore=shutil.ignore_patterns("data", ".env"))
     srv = subprocess.Popen(["node", os.path.join(data, "server.mjs")], stdout=subprocess.DEVNULL, env={**os.environ, "PORT": "8799", "KEY_USER": "ku", "KEY_DEV": "kd", "NAME_USER": "Her", "NAME_DEV": "Him", "ALLOW_ORIGINS": URL.split("/index")[0]})
+    for _ in range(100):  # a busy machine can take a while to start it
+        try: urllib.request.urlopen("http://127.0.0.1:8799/health", timeout=1).read(); break
+        except OSError: await asyncio.sleep(0.2)
     b = await p.chromium.launch(); errs = []
     old = {"dumpling-seen-v1": "999", "dumpling-note-day": datetime.date.today().isoformat(), "dumpling-list-v1": '[{"id":"a","text":"milk","done":false,"t":1}]',
            "dumpling-chat-v1": json.dumps([{"who": "bot", "text": "💌 Him says: soup is ready", "t": 5}, {"who": "me", "text": "tell him thank you", "t": 6}, {"who": "bot", "text": "Sent to Him 💌", "t": 7}])}
