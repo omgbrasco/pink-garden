@@ -1,10 +1,11 @@
-const VER = "dumpling-v49";
+const VER = "dumpling-v50";
 const V = VER.replace("dumpling-v", "");
 const PRECACHE = [
   "./",
   "./?v=" + V,
   "styles.css?v=" + V,
   "app.js?v=" + V,
+  "kit.js?v=" + V,
   "manifest.webmanifest?v=" + V,
   "assets/skin-blue.webp?v=" + V,
   "assets/garden.webp?v=" + V,
@@ -20,7 +21,7 @@ self.addEventListener("install", e => {
   e.waitUntil(
     caches.open(VER).then(cache =>
       Promise.all(PRECACHE.map(url =>
-        fetch(url).then(res => { if (res && res.ok) return cache.put(url, res); }).catch(() => {})
+        fetch(url, { cache: "reload" }).then(res => { if (res && res.ok) return cache.put(url, res); }).catch(() => {})
       ))
     ).then(() => self.skipWaiting())
   );
@@ -56,7 +57,8 @@ self.addEventListener("fetch", e => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      // Home Screen icons keep the address they were added with (an old ?v=), so any page open falls back to the saved app.
+      .catch(() => caches.match(e.request).then(hit => hit || (e.request.mode === "navigate" ? caches.match("./") : undefined)))
   );
 });
 

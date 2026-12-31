@@ -47,6 +47,7 @@ docs/        # handoff for humans and coding agents
 
 1. Bump the **same** cache number together:
    - `index.html` `?v=N` on every local asset
+   - `styles.css` `?v=N` on the snow picture
    - `app.js` `const BUILD = N`
    - `sw.js` `dumpling-vN`
    - `manifest.webmanifest` `start_url` and icon `?v=N`
@@ -55,7 +56,7 @@ docs/        # handoff for humans and coding agents
 4. Merge to `master` when Braedon says so (never `--force`).
 5. Tell Braedon: same URL, **force-quit the home-screen icon** (swipe the app away, tap again). Safari refresh is not enough. Dock **icon art** only updates if she deletes the icon and Add-to-Home-Screen again.
 
-Current cache as of this handoff: **v=49**. `docs/STATE.md` always has the live number.
+Current cache as of this handoff: **v=50**. `docs/STATE.md` always has the live number.
 
 ## Before every merge: smoke test
 
@@ -63,6 +64,7 @@ Current cache as of this handoff: **v=49**. `docs/STATE.md` always has the live 
 
 ## Product rules that already bit us
 
+- **Updates swap in out of sight** (v50): a new version reloads the page only while the app is hidden and nothing is half typed or recording. Do not go back to reloading on the spot; it also closed the first-visit screen.
 - **No top-level `let`/`const` that startup code might touch before its line runs** (v40 crash). Startup runs near the top of `app.js`; module state declared further down must be `var` (or moved above startup).
 
 - **No blur** (v37, Braedon's call). No `backdrop-filter` anywhere. Use more solid backgrounds for readability instead.
@@ -85,7 +87,7 @@ Current cache as of this handoff: **v=49**. `docs/STATE.md` always has the live 
 
 ## Dev vs user phones (v35)
 
-Braedon's phone = **dev** (`dumpling-role` = `dev`, set by 7 fast taps on the title; shows a DEV tag). Her phone = **user** (default, no tag). The two phones must NOT sync data (Braedon's call). The studio notes button (`notes.js`, v48) is dev-only: it is the one other thing allowed to call out, and only from the dev phone. Never load it for a user phone, and never write its code in this repo. Dev-only extras go behind `body.dev` / `isDev()`, never on her phone.
+Braedon's phone = **dev** (`dumpling-role` = `dev`, set by 7 fast taps on the title, or by the Maker mode switch at the bottom of Settings, which shows after five taps on the version line; shows a DEV tag). Her phone = **user** (default, no tag). The two phones must NOT sync data (Braedon's call). The studio notes button (`notes.js`, v48) is dev-only: it is the one other thing allowed to call out, and only from the dev phone. Never load it for a user phone, and never write its code in this repo. `kit.js` (v50) is a copy of the studio's kit from omgbrasco/studio-app `public/kit/kit.js`: change it there, then copy it here. It runs with `stats: false`, so it sends nothing; keep it that way unless Braedon says otherwise. Dev-only extras go behind `body.dev` / `isDev()`, never on her phone.
 
 **Server (Nov 22 2026, Braedon's call):** Dumpling's brain runs on Braedon's own Windows PC (`server/`, Ollama local AI, Tailscale Funnel). This is the ONE allowed server. Still no AI company / outbound LLM API, no paid services, no npm packages. Each phone has its own key + memory; phones never share memory. Only Dumpling-to-Dumpling messages cross between phones. The app must keep working (old built-in replies) when the server is off. Setup job: `docs/jobs/dumpling-server.md`. **Transparency is required:** she is told when her phone links, she can always see ("what do you remember about me?") and wipe ("forget everything") what the brain keeps, and the server stores no chat logs. Never add anything that records her without her seeing it.
 
