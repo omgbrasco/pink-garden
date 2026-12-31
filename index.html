@@ -10,13 +10,13 @@
 <meta name="theme-color" content="#ff8fc5">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<link rel="apple-touch-icon" href="assets/dumpling-icon.png?v=50">
-<link rel="manifest" href="manifest.webmanifest?v=50">
-<link rel="preload" as="image" href="assets/garden.webp?v=50">
-<link rel="preload" as="image" href="assets/garden.webp?v=50">
-<link rel="preload" as="image" href="assets/moon.webp?v=50">
-<link rel="preload" as="image" href="assets/dumpling-avatar.webp?v=50">
-<link rel="stylesheet" href="styles.css?v=50">
+<link rel="apple-touch-icon" href="assets/dumpling-icon.png?v=51">
+<link rel="manifest" href="manifest.webmanifest?v=51">
+<link rel="preload" as="image" href="assets/garden.webp?v=51">
+<link rel="preload" as="image" href="assets/garden.webp?v=51">
+<link rel="preload" as="image" href="assets/moon.webp?v=51">
+<link rel="preload" as="image" href="assets/dumpling-avatar.webp?v=51">
+<link rel="stylesheet" href="styles.css?v=51">
 <title>Dumpling</title>
 </head>
 <body data-tab="home">
@@ -25,8 +25,8 @@
       <div id="sky"></div>
       <div id="stars-far" aria-hidden="true"></div>
       <div id="garden">
-        <img class="scene" id="garden-art" src="assets/garden.webp?v=50" alt="">
-        <img class="scene" id="moon-art" src="assets/moon.webp?v=50" alt="">
+        <img class="scene" id="garden-art" src="assets/garden.webp?v=51" alt="">
+        <img class="scene" id="moon-art" src="assets/moon.webp?v=51" alt="">
         <img class="scene" id="xmas-art" alt="" hidden>
       </div>
       <div id="veil"></div>
@@ -50,13 +50,18 @@
           <span class="dots" id="thought-dots" hidden><i></i><i></i><i></i></span>
         </div>
         <button type="button" id="buddy" aria-label="Dumpling">
-          <img src="assets/dumpling-avatar.webp?v=50" alt="">
+          <img src="assets/dumpling-avatar.webp?v=51" alt="">
         </button>
+      </div>
+      <button type="button" id="post" aria-label="Open your note" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="10" fill="#fff4fa" stroke="#ffc2e0" stroke-width="2"/><path d="M5 78 48 40M115 78 72 40" stroke="#ffc2e0" stroke-width="2"/><path d="M4 7Q60 78 116 7Q114 2 108 2H12Q6 2 4 7Z" fill="#ffdcec" stroke="#ffb3d7" stroke-width="2"/><path d="M60 58C42 45 47 31 55 33 58.5 34 60 37 60 37S61.5 34 65 33C73 31 78 45 60 58Z" fill="#ff3f98"/></svg><b id="post-n" hidden></b></button>
+      <div id="dock">
+        <button type="button" id="write"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19 4 20z"/></svg><span id="write-to">Write a note</span></button>
+        <button type="button" id="jar"><span id="jar-art"></span></button>
       </div>
     </div>
     <section id="chat">
       <div id="thread-head">
-        <img src="assets/dumpling-avatar.webp?v=50" alt="">
+        <img src="assets/dumpling-avatar.webp?v=51" alt="">
         <strong>Dumpling</strong>
         <button type="button" id="thread-close" aria-label="Close chat">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
@@ -83,6 +88,17 @@
         <div id="chats-list"></div>
       </div>
     </div>
+    <div id="notes-screen" class="screen">
+      <div class="screen-inner">
+        <div class="screen-head"><button type="button" class="back" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Our notes</h2></div>
+        <div id="notes-wall"></div>
+        <div id="notes-empty" hidden>
+          <img src="assets/dumpling-avatar.webp?v=51" alt="">
+          <p>Notes you open or send<br>stay here</p>
+          <button type="button" id="notes-write" class="news-go">Write the first one</button>
+        </div>
+      </div>
+    </div>
     <div id="list-screen" class="screen">
       <div class="screen-inner">
         <div class="screen-head"><button type="button" class="back" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>My list</h2></div>
@@ -92,7 +108,7 @@
         </form>
         <div id="list-items"></div>
         <div id="list-empty" hidden>
-          <img src="assets/dumpling-avatar.webp?v=50" alt="">
+          <img src="assets/dumpling-avatar.webp?v=51" alt="">
           <p>Try: “add milk to my list”<br>or “remind me to call mom at 5”</p>
         </div>
         <button type="button" id="list-clear" hidden>Clear done</button>
@@ -142,29 +158,64 @@
     <div id="scrim"></div>
     <aside id="drawer" aria-label="Menu" aria-hidden="true" inert>
       <div class="dr-head">
-        <img src="assets/dumpling-avatar.webp?v=50" alt="">
+        <img src="assets/dumpling-avatar.webp?v=51" alt="">
         <div>
           <strong>Dumpling</strong>
           <span id="streak" hidden><span id="streak-n"></span></span>
         </div>
       </div>
       <div class="dr-list">
+        <button type="button" data-go="notes" class="lt-only"><span class="dr-ico">💌</span>Our notes<span id="dr-notes-n" class="dr-count" hidden></span></button>
+        <button type="button" data-go="talk" class="lt-only"><span class="dr-ico">💬</span>Talk to Dumpling</button>
         <button type="button" data-go="list"><span class="dr-ico">📝</span>My list<span id="dr-list-n" class="dr-count" hidden></span></button>
-        <button type="button" data-go="chats"><span class="dr-ico">💬</span>Chat history</button>
+        <button type="button" data-go="chats" class="lt-off"><span class="dr-ico">💬</span>Chat history</button>
         <button type="button" data-go="skin" id="dr-skin"><span class="dr-ico">🌸</span><span id="dr-skin-label">Pink garden</span></button>
-        <button type="button" data-go="catch"><span class="dr-ico">✨</span>Catch fireflies</button>
+        <button type="button" data-go="catch" class="lt-off"><span class="dr-ico">✨</span>Catch fireflies</button>
         <button type="button" data-go="settings"><span class="dr-ico">⚙️</span>Settings</button>
       </div>
     </aside>
+    <div id="writer" role="dialog" aria-modal="true" aria-label="Write a note" hidden>
+      <div class="wr-top">
+        <button type="button" id="wr-close" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <strong id="wr-to"></strong>
+        <button type="button" id="wr-send">Send</button>
+      </div>
+      <div id="wr-paper" class="paper rose">
+        <button type="button" id="wr-stamp" class="stamp" aria-label="Change the stamp"><i></i></button>
+        <textarea id="wr-text" maxlength="500" placeholder="Something sweet…" aria-label="Your note"></textarea>
+      </div>
+      <div id="wr-papers" aria-label="Paper"></div>
+      <div id="wr-when" hidden>
+        <button type="button" data-when="now">Now</button>
+        <button type="button" data-when="tomorrow">Tomorrow morning</button>
+        <label class="wr-day"><button type="button" data-when="day" tabindex="-1"><span id="wr-day-label">Pick a day</span></button><input type="date" id="wr-day" aria-label="Pick a day"></label>
+      </div>
+    </div>
+    <div id="reader" role="dialog" aria-modal="true" aria-label="A note" hidden>
+      <div class="rd-env" aria-hidden="true"><div class="env-back"></div><div class="env-front"></div><div class="env-flap"></div><div class="env-seal">💗</div></div>
+      <div id="rd-paper" class="paper rose">
+        <span class="stamp" id="rd-stamp"><i></i></span>
+        <small id="rd-who"></small>
+        <p id="rd-text"></p>
+        <small id="rd-date"></small>
+      </div>
+      <div class="rd-acts">
+        <button type="button" id="rd-heart" aria-label="Send a heart">💗</button>
+        <button type="button" id="rd-back">Write back</button>
+      </div>
+      <p id="rd-state"></p>
+      <button type="button" id="rd-close">Put it in the jar</button>
+    </div>
     <div id="news" hidden>
       <div class="news-card" role="dialog" aria-modal="true" aria-labelledby="news-text">
-        <img class="news-dumpling" src="assets/dumpling-avatar.webp?v=50" alt="">
+        <img class="news-dumpling" src="assets/dumpling-avatar.webp?v=51" alt="">
         <div class="news-bubble"><div id="news-text"></div><div class="news-dots" id="news-dots" hidden></div></div>
         <button type="button" id="news-go" class="news-go">Show me</button>
         <button type="button" id="news-ok" class="news-ok">Got it</button>
       </div>
     </div>
   </div>
-  <script src="app.js?v=50"></script>
+  <script src="letters.js?v=51"></script>
+  <script src="app.js?v=51"></script>
 </body>
 </html>
