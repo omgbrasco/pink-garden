@@ -5,28 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dumpling">
-<meta name="theme-color" content="#ff8fc5">
+<meta name="theme-color" content="#2a1348">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<link rel="apple-touch-icon" href="assets/dumpling-icon.png?v=51">
-<link rel="manifest" href="manifest.webmanifest?v=51">
-<link rel="preload" as="image" href="assets/garden.webp?v=51">
-<link rel="preload" as="image" href="assets/garden.webp?v=51">
-<link rel="preload" as="image" href="assets/moon.webp?v=51">
-<link rel="preload" as="image" href="assets/dumpling-avatar.webp?v=51">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="apple-touch-icon" href="assets/dumpling-icon.png?v=52">
+<link rel="manifest" href="manifest.webmanifest?v=52">
+<link rel="preload" as="image" href="assets/dusk.webp?v=52">
+<link rel="preload" as="image" href="assets/dumpling-avatar.webp?v=52">
+<link rel="stylesheet" href="styles.css?v=52">
 <title>Dumpling</title>
 </head>
-<body data-tab="home">
+<body data-tab="home" class="skin-dusk">
+  <div id="topbar" aria-hidden="true"></div>
   <div id="app">
     <div id="stage">
       <div id="sky"></div>
       <div id="stars-far" aria-hidden="true"></div>
       <div id="garden">
-        <img class="scene" id="garden-art" src="assets/garden.webp?v=51" alt="">
-        <img class="scene" id="moon-art" src="assets/moon.webp?v=51" alt="">
+        <img class="scene" id="garden-art" src="assets/dusk.webp?v=52" alt="">
+        <img class="scene" id="moon-art" style="display:none" src="assets/moon.webp?v=52" alt="">
         <img class="scene" id="xmas-art" alt="" hidden>
       </div>
       <div id="veil"></div>
@@ -50,7 +48,7 @@
           <span class="dots" id="thought-dots" hidden><i></i><i></i><i></i></span>
         </div>
         <button type="button" id="buddy" aria-label="Dumpling">
-          <img src="assets/dumpling-avatar.webp?v=51" alt="">
+          <img src="assets/dumpling-avatar.webp?v=52" alt="">
         </button>
       </div>
       <button type="button" id="post" aria-label="Open your note" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="10" fill="#fff4fa" stroke="#ffc2e0" stroke-width="2"/><path d="M5 78 48 40M115 78 72 40" stroke="#ffc2e0" stroke-width="2"/><path d="M4 7Q60 78 116 7Q114 2 108 2H12Q6 2 4 7Z" fill="#ffdcec" stroke="#ffb3d7" stroke-width="2"/><path d="M60 58C42 45 47 31 55 33 58.5 34 60 37 60 37S61.5 34 65 33C73 31 78 45 60 58Z" fill="#ff3f98"/></svg><b id="post-n" hidden></b></button>
@@ -61,7 +59,7 @@
     </div>
     <section id="chat">
       <div id="thread-head">
-        <img src="assets/dumpling-avatar.webp?v=51" alt="">
+        <img src="assets/dumpling-avatar.webp?v=52" alt="">
         <strong>Dumpling</strong>
         <button type="button" id="thread-close" aria-label="Close chat">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
@@ -93,7 +91,7 @@
         <div class="screen-head"><button type="button" class="back" data-go="home" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Our notes</h2></div>
         <div id="notes-wall"></div>
         <div id="notes-empty" hidden>
-          <img src="assets/dumpling-avatar.webp?v=51" alt="">
+          <img src="assets/dumpling-avatar.webp?v=52" alt="">
           <p>Notes you open or send<br>stay here</p>
           <button type="button" id="notes-write" class="news-go">Write the first one</button>
         </div>
@@ -108,7 +106,7 @@
         </form>
         <div id="list-items"></div>
         <div id="list-empty" hidden>
-          <img src="assets/dumpling-avatar.webp?v=51" alt="">
+          <img src="assets/dumpling-avatar.webp?v=52" alt="">
           <p>Try: “add milk to my list”<br>or “remind me to call mom at 5”</p>
         </div>
         <button type="button" id="list-clear" hidden>Clear done</button>
@@ -122,7 +120,8 @@
           <div class="s-row">
             <span>Skin</span>
             <div class="s-seg" id="seg-skin">
-              <button type="button" data-skin="pink">Pink garden</button>
+              <button type="button" data-skin="dusk">Lantern</button>
+              <button type="button" data-skin="pink">Pink</button>
               <button type="button" data-skin="blue">Blue night</button>
             </div>
           </div>
@@ -138,19 +137,11 @@
             <div class="s-swatches" id="moon-swatches"></div>
           </div>
         </div>
-        <div class="s-group" id="ideas">
-          <h3>Feedback</h3>
-          <div class="fb-type">
-            <textarea id="fb-text" placeholder="Type it…" maxlength="600" rows="2" enterkeyhint="send" aria-label="Type feedback"></textarea>
-            <button type="button" id="fb-send" aria-label="Send">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M3.4 20.6 21 12 3.4 3.4 3 10l11 2-11 2z"/></svg>
-            </button>
-          </div>
-          <button type="button" id="fb-rec" class="fb-say">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v3"/></svg>
-            <span id="fb-rec-label">Say it</span>
-          </button>
-          <p id="fb-status" hidden></p>
+        <div class="s-group" id="keep">
+          <h3>Notes and chats</h3>
+          <div class="s-row"><span>Save a copy</span><button type="button" id="keep-save" class="s-btn">Save</button></div>
+          <div class="s-row"><span>Put a copy back</span><label class="s-btn">Choose<input type="file" id="keep-file" aria-label="Choose a saved copy"></label></div>
+          <p id="keep-status" role="status" hidden></p>
         </div>
         <div class="s-group" id="kit-rows"></div>
       </div>
@@ -158,7 +149,7 @@
     <div id="scrim"></div>
     <aside id="drawer" aria-label="Menu" aria-hidden="true" inert>
       <div class="dr-head">
-        <img src="assets/dumpling-avatar.webp?v=51" alt="">
+        <img src="assets/dumpling-avatar.webp?v=52" alt="">
         <div>
           <strong>Dumpling</strong>
           <span id="streak" hidden><span id="streak-n"></span></span>
@@ -208,14 +199,14 @@
     </div>
     <div id="news" hidden>
       <div class="news-card" role="dialog" aria-modal="true" aria-labelledby="news-text">
-        <img class="news-dumpling" src="assets/dumpling-avatar.webp?v=51" alt="">
+        <img class="news-dumpling" src="assets/dumpling-avatar.webp?v=52" alt="">
         <div class="news-bubble"><div id="news-text"></div><div class="news-dots" id="news-dots" hidden></div></div>
         <button type="button" id="news-go" class="news-go">Show me</button>
         <button type="button" id="news-ok" class="news-ok">Got it</button>
       </div>
     </div>
   </div>
-  <script src="letters.js?v=51"></script>
-  <script src="app.js?v=51"></script>
+  <script src="letters.js?v=52"></script>
+  <script src="app.js?v=52"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const VER = "dumpling-v51";
+const VER = "dumpling-v52";
 const V = VER.replace("dumpling-v", "");
 const PRECACHE = [
   "./",
@@ -11,6 +11,10 @@ const PRECACHE = [
   "assets/stamps.webp?v=" + V,
   "manifest.webmanifest?v=" + V,
   "assets/skin-blue.webp?v=" + V,
+  "assets/dusk.webp?v=" + V,
+  "assets/dusk-newyear.webp?v=" + V,
+  "assets/dumpling-newyear.webp?v=" + V,
+  "assets/dusk-xmas.webp?v=" + V,
   "assets/garden.webp?v=" + V,
   "assets/moon.webp?v=" + V,
   "assets/dumpling-avatar.webp?v=" + V,

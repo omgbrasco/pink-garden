@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 51;
+  const BUILD = 52;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -15,7 +15,6 @@
   const FB_TOKEN_KEY = "dumpling-fb-token";
   const FB_GIST_KEY = "dumpling-fb-gist";
   const FB_FILE = "dumpling-feedback.json";
-  const FB_MAX_SEC = 90;
   const SEEN_KEY = "dumpling-seen-v1";
   const NOTE_KEY = "dumpling-note-day";
   const BRAIN_KEY = "dumpling-brain-v1"; // { u: server url, k: this phone's key, p: "user"|"dev" }
@@ -27,6 +26,10 @@
   // She sees the newest entry she hasn't seen yet, once. `show: "menu"` makes the last button open the menu.
   // `when` (optional) hides an entry outside its season.
   const NEWS = [
+    { v: 52, steps: [
+      ["Look at my new garden! 🏮", "Everyone came along."],
+      ["Miss the pink one?", "Tap ☰, then Pink garden."]
+    ] },
     { v: 51, steps: [
       ["I'm your mail dumpling now 💌", "See an envelope? Tap it. It's a note for you."],
       ["Write one back", "Pick a paper, tap the stamp to change it."],
@@ -48,7 +51,7 @@
       ["Got a big day coming?", "Say “countdown to” it, plus the date."]
     ] },
     { v: 31, show: "menu", steps: [
-      ["I got a little makeover!", "Tap ☰ for our chats, garden & feedback."],
+      ["I got a little makeover!", "Tap ☰ for our chats and the garden."],
       ["I can keep your list now 📝", "Say “add milk to my list”."],
       ["And I'll remind you ⏰", "Say “remind me to call mom at 5”."]
     ] }
@@ -78,15 +81,24 @@
     const d = new Date(), m = d.getMonth();
     return m === 11 || (m === 0 && d.getDate() <= 6);
   }
+  const PARTY_THOUGHTS = ["happy new year! 🎉", "ooh, fireworks!", "nice hat, me", "make a wish ✨", "best year yet?", "dance with me?"];
+  // New Year's: on by itself Dec 31 - Jan 6, in the lantern garden only. The other two keep Christmas on those days.
+  function isParty() {
+    const d = new Date(), m = d.getMonth();
+    return play.skin === "dusk" && ((m === 11 && d.getDate() === 31) || (m === 0 && d.getDate() <= 6));
+  }
+  function seasonNow() { return isParty() ? "newyear" : (isXmas() ? "xmas" : ""); }
   function idleThought() {
     if (letters && letters.pending()) return pick(["a note for you! 💌", "psst... 💌", "open it! open it!"]);
-    if (isXmas() && Math.random() < 0.4) return pick(XMAS_THOUGHTS);
+    if (isParty()) { if (Math.random() < 0.5) return pick(PARTY_THOUGHTS); }
+    else if (isXmas() && Math.random() < 0.4) return pick(XMAS_THOUGHTS);
     const h = new Date().getHours();
     const hh = h < 5 ? h + 24 : h;
     const slot = IDLE_BY_HOUR.find(function (r) { return hh >= r[0] && hh < r[1]; });
     return pick(slot && Math.random() < 0.5 ? slot[2] : IDLE_THOUGHTS);
   }
   const NEED = 8;
+  const SKINS = { dusk: ["Lantern garden", "🏮"], pink: ["Pink garden", "🌸"], blue: ["Blue night", "🌙"] };
 
   const els = {
     log: document.getElementById("log"),
@@ -122,11 +134,6 @@
     moonSwatches: document.getElementById("moon-swatches"),
     streak: document.getElementById("streak"),
     streakN: document.getElementById("streak-n"),
-    fbText: document.getElementById("fb-text"),
-    fbRec: document.getElementById("fb-rec"),
-    fbRecLabel: document.getElementById("fb-rec-label"),
-    fbSend: document.getElementById("fb-send"),
-    fbStatus: document.getElementById("fb-status"),
     listItems: document.getElementById("list-items"),
     listEmpty: document.getElementById("list-empty"),
     listClear: document.getElementById("list-clear"),
@@ -220,11 +227,10 @@
     const b = e.target.closest("button[data-moon]");
     if (b) setMoon(b.getAttribute("data-moon"));
   });
-  if (els.fbRec) els.fbRec.addEventListener("click", onFbRec);
-  if (els.fbSend) els.fbSend.addEventListener("click", onFbSend);
-  if (els.fbText) els.fbText.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onFbSend(); }
-  });
+  if (document.getElementById("keep-save")) {
+    document.getElementById("keep-save").addEventListener("click", saveCopy);
+    document.getElementById("keep-file").addEventListener("change", function () { if (this.files[0]) loadCopy(this.files[0]); this.value = ""; });
+  }
   if (els.newsOk) els.newsOk.addEventListener("click", closeNews);
   if (els.newsGo) els.newsGo.addEventListener("click", function () {
     if (newsStep < newsItem.steps.length - 1) { newsStep++; renderNewsStep(); return; }
@@ -258,13 +264,6 @@
     renderList();
   });
   if (els.news) els.news.addEventListener("click", function (e) { if (e.target === els.news) closeNews(); });
-  if (els.fbText) els.fbText.addEventListener("focus", function () {
-    // Keep the idea box above the keyboard: lift it to the top of Settings.
-    setTimeout(function () {
-      const box = document.getElementById("ideas");
-      if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
-    }, 250);
-  });
   if (els.speech) els.speech.addEventListener("click", function (e) { e.stopPropagation(); hideSpeech(); });
   if (els.said) els.said.addEventListener("click", function (e) { e.stopPropagation(); els.said.hidden = true; clearTimeout(els.said._t); });
   if (els.thought) els.thought.addEventListener("click", function (e) { e.stopPropagation(); hideThought(); });
@@ -420,13 +419,13 @@
         moon: COLORS[raw.moon] ? raw.moon : "pink",
         sky: COLORS[raw.sky] ? raw.sky : "",
         night: !!raw.night,
-        // Pink garden is home. v36 flips every phone back to pink once more (Braedon's call);
-        // after that, picking the night garden in the app sticks until she picks pink again.
-        skin: (raw.homePink36 && raw.skin === "blue") ? "blue" : "pink",
-        homePink36: true
+        // The lantern garden ("dusk") is home. v52 moves every phone to it once (Braedon's call);
+        // after that, whichever garden is picked in the app sticks.
+        skin: (raw.homeDusk52 && /^(dusk|pink|blue)$/.test(raw.skin)) ? raw.skin : "dusk",
+        homePink36: true, homeDusk52: true
       };
     } catch (e) {
-      return { moon: "pink", sky: "", night: false, skin: "pink", homePink36: true };
+      return { moon: "pink", sky: "", night: false, skin: "dusk", homePink36: true, homeDusk52: true };
     }
   }
   function savePlay() {
@@ -492,8 +491,9 @@
     }
     if (els.moonRow) els.moonRow.hidden = play.skin !== "pink";
     if (els.drSkinLabel) {
-      els.drSkinLabel.textContent = play.skin === "blue" ? "Pink garden" : "Blue night";
-      els.drSkinLabel.previousElementSibling.textContent = play.skin === "blue" ? "🌸" : "🌙";
+      const next = SKINS[nextSkin()];
+      els.drSkinLabel.textContent = next[0];
+      els.drSkinLabel.previousElementSibling.textContent = next[1];
     }
     if (els.moonSwatches) {
       els.moonSwatches.querySelectorAll("button").forEach(function (b) {
@@ -501,6 +501,8 @@
       });
     }
   }
+  // The menu's garden button walks around the three: lantern, pink, blue.
+  function nextSkin() { return play.skin === "dusk" ? "pink" : (play.skin === "pink" ? "blue" : "dusk"); }
   function setSkin(skin) {
     play.skin = skin; savePlay(); applyPlay(); renderChips(); renderSettings();
   }
@@ -524,15 +526,16 @@
       red: "hue-rotate(-12deg) saturate(1.55)",
       teal: "hue-rotate(145deg) saturate(1.3)"
     };
-    const blue = play.skin === "blue";
+    const blue = play.skin === "blue", dusk = play.skin === "dusk";
     if (els.garden) {
-      els.garden.src = blue ? ("assets/skin-blue.webp?v=" + BUILD) : ("assets/garden.webp?v=" + BUILD);
+      els.garden.src = "assets/" + (blue ? "skin-blue" : dusk ? "dusk" : "garden") + ".webp?v=" + BUILD;
     }
     if (els.moon) {
-      els.moon.style.display = blue ? "none" : "";
+      els.moon.style.display = play.skin === "pink" ? "" : "none";
       els.moon.style.filter = blue ? "none" : (MOON_FILTER[play.moon] || "none");
     }
     document.body.classList.toggle("skin-blue", blue);
+    document.body.classList.toggle("skin-dusk", dusk);
     if (play.sky && COLORS[play.sky]) {
       const sky = COLORS[play.sky];
       r.setProperty("--sky1", sky[0]);
@@ -545,7 +548,7 @@
       r.setProperty("--sky2", "#ffb3d9");
       r.setProperty("--sky3", "#ff7eb6");
       r.setProperty("--sky4", "#b06bff");
-      r.setProperty("--wash", "#ff9ec830");
+      r.setProperty("--wash", dusk ? "#0000" : "#ff9ec830");
     }
     document.body.classList.toggle("night", play.night);
     applyXmas();
@@ -553,21 +556,23 @@
   // Puts the Christmas pieces on (or takes them off). Each picture swaps in only once it has loaded,
   // so a missing file just means no hat, never a missing Dumpling.
   function applyXmas() {
-    const on = isXmas(), box = document.getElementById("xmas"), art = document.getElementById("xmas-art");
+    const now = seasonNow(), on = !!now, box = document.getElementById("xmas"), art = document.getElementById("xmas-art");
     if (!box || !art) return;
-    const scene = "assets/" + (play.skin === "blue" ? "night" : "garden") + "-xmas.webp?v=" + BUILD;
-    document.body.classList.toggle("xmas", on);
+    const scene = "assets/" + (play.skin === "blue" ? "night" : play.skin === "dusk" ? "dusk" : "garden") + "-" + now + ".webp?v=" + BUILD;
+    document.body.classList.toggle("xmas", now === "xmas");
+    document.body.classList.toggle("party", now === "newyear");
+    if (box.getAttribute("data-now") !== now) { box.innerHTML = ""; box.setAttribute("data-now", now); }
     box.hidden = !on;
     if (!on) { art.hidden = true; box.innerHTML = ""; }
     else {
-      if (!box.firstChild) buildXmas(box);
+      if (!box.firstChild) { if (now === "xmas") buildXmas(box); else buildParty(box); }
       if (art.getAttribute("src") !== scene) {
         art.hidden = true;
-        art.onload = function () { art.hidden = !isXmas(); };
+        art.onload = function () { art.hidden = !seasonNow(); };
         art.src = scene;
       } else if (art.complete && art.naturalWidth) art.hidden = false;
     }
-    const plain = "assets/dumpling-avatar.webp?v=" + BUILD, hat = "assets/dumpling-xmas.webp?v=" + BUILD;
+    const plain = "assets/dumpling-avatar.webp?v=" + BUILD, hat = "assets/dumpling-" + now + ".webp?v=" + BUILD;
     const wear = function (src) {
       document.querySelectorAll('img[src^="assets/dumpling-"]').forEach(function (i) {
         if (i.getAttribute("src") !== src) i.src = src;
@@ -575,8 +580,69 @@
     };
     if (!on) { wear(plain); return; }
     const img = new Image();
-    img.onload = function () { if (isXmas()) wear(hat); };
+    img.onload = function () { if (seasonNow() === now) wear(hat); };
     img.src = hat;
+  }
+  // New Year's: the year in the sky, a countdown on Dec 31, and fireworks (drawn in the sky only, behind the friends).
+  function buildParty(box) {
+    box.innerHTML = '<canvas class="fw"></canvas><div class="ny"><b></b><span></span></div>';
+    const cv = box.firstChild, c = cv.getContext("2d"), big = box.querySelector("b"), small = box.querySelector("span");
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const HUES = ["255,214,120", "255,140,200", "205,160,255", "255,244,214", "150,225,255", "255,120,130"];
+    let sparks = [], next = 0, finale = 0, before = null, last = 0, w = 0, h = 0;
+    function words() {
+      const d = new Date(), eve = d.getMonth() === 11, year = d.getFullYear() + (eve ? 1 : 0);
+      let line = "Happy New Year";
+      if (eve) {
+        const s = Math.ceil((new Date(year, 0, 1) - d) / 1000), hr = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60);
+        line = s <= 60 ? String(s) : (hr ? hr + (hr === 1 ? " hour " : " hours ") : "") + (mi ? mi + (mi === 1 ? " minute" : " minutes") : "") + " to go";
+        box.classList.toggle("last", s <= 60);
+      } else box.classList.remove("last");
+      if (big.textContent !== String(year)) big.textContent = year;
+      if (small.textContent !== line) small.textContent = line;
+      if (before === true && !eve) { finale = performance.now() + 20000; holdUntil = Date.now() + 20000; if (!busy) showThought("happy new year! 🎉", false, 20000); }
+      before = eve;
+    }
+    function burst(x, y, r) {
+      const col = pick(HUES), col2 = Math.random() < 0.4 ? pick(HUES) : col, n = 54;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.283 + Math.random() * 0.1, v = r * (i % 3 ? 1 : 0.55) * (0.9 + Math.random() * 0.2);
+        sparks.push({ x: x, y: y, tx: x, ty: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 1.5 + Math.random() * 0.7, c: i % 3 ? col : col2 });
+      }
+    }
+    function frame(now) {
+      if (!cv.isConnected) return; // another garden, or the week is over
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!cv.clientWidth) return; // another screen is open
+      if (cv.clientWidth !== w || cv.clientHeight !== h) {
+        w = cv.clientWidth; h = cv.clientHeight;
+        const k = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = w * k; cv.height = h * k; c.setTransform(k, 0, 0, k, 0, 0); c.lineCap = "round";
+      }
+      if (now > next) {
+        burst(w * (0.14 + Math.random() * 0.72), h * (0.2 + Math.random() * 0.42), 90 + Math.random() * 60);
+        next = now + (now < finale ? 260 : 1500 + Math.random() * 1500);
+      }
+      c.clearRect(0, 0, w, h);
+      c.globalCompositeOperation = "lighter";
+      sparks = sparks.filter(function (p) { return p.t < p.life; });
+      sparks.forEach(function (p) {
+        p.t += dt;
+        const drag = Math.exp(-1.7 * dt); p.vx *= drag; p.vy = p.vy * drag + 20 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        p.tx += (p.x - p.tx) * 3.2 * dt; p.ty += (p.y - p.ty) * 3.2 * dt; // the tail catches up slowly
+        const a = Math.pow(1 - Math.min(1, p.t / p.life), 0.8);
+        c.strokeStyle = "rgba(" + p.c + "," + (a * 0.9).toFixed(2) + ")"; c.lineWidth = 1.9;
+        c.beginPath(); c.moveTo(p.tx, p.ty); c.lineTo(p.x, p.y); c.stroke();
+        c.fillStyle = "rgba(255,255,255," + a.toFixed(2) + ")"; c.beginPath(); c.arc(p.x, p.y, 1.2, 0, 7); c.fill();
+      });
+    }
+    words();
+    const tick = setInterval(function () {
+      if (!cv.isConnected) { clearInterval(tick); return; }
+      words();
+    }, 1000);
+    if (!still) requestAnimationFrame(frame);
   }
   function buildXmas(box) {
     const COL = [["#ff9aa8", "#f0284a"], ["#fff3b8", "#ffc02e"], ["#c4ffd9", "#2fcf7c"], ["#ffd3ee", "#ff5eb8"], ["#d4f1ff", "#4bb4ff"]];
@@ -768,7 +834,11 @@
       setSkin("blue");
       return "Blue night garden. Tap around. Say pink garden anytime.";
     }
-    if (/pink garden|default garden|regular garden/.test(s)) {
+    if (/lantern|default garden|regular garden|new garden/.test(s)) {
+      setSkin("dusk");
+      return "Lanterns are lit. Say pink garden anytime.";
+    }
+    if (/pink garden|old garden/.test(s)) {
       setSkin("pink");
       return "Pink garden's back. I can paint the moon here.";
     }
@@ -785,9 +855,9 @@
       return "Good morning, garden.";
     }
     if (/reset|default|original|undo/.test(s)) {
-      play.moon = "pink"; play.sky = ""; play.night = false; play.skin = "pink";
+      play.moon = "pink"; play.sky = ""; play.night = false; play.skin = "dusk";
       savePlay(); applyPlay(); renderSettings();
-      return "Pink moon, fresh garden.";
+      return "Fresh garden, lanterns lit.";
     }
     if (col && /sky|background/.test(s)) {
       play.sky = col; savePlay(); applyPlay();
@@ -795,7 +865,7 @@
     }
     if (col) {
       setMoon(col);
-      if (play.skin === "blue") return "Moon's " + col + " now. You'll see it in the pink garden.";
+      if (play.skin !== "pink") return "Moon's " + col + " now. You'll see it in the pink garden.";
       return "Moon's " + col + " now. Cute.";
     }
     if (/\b(merry (christmas|xmas)|happy holidays|feliz navidad)\b/.test(s)) {
@@ -875,8 +945,15 @@
 
   /* ============ brain: real AI on Braedon's PC (server/). Off until this phone is linked. ============ */
   var chatty = false;
+  // Braedon's PC got a new name when Windows was set up again. Phones linked before that saved the old one.
+  function pcAddress(u) { return String(u).replace("//braedons-pc.tail00830a.ts.net", "//bscobambam-pc.tail00830a.ts.net"); }
   function brain() {
-    try { const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || "null"); return b && b.u && b.k && b.p ? b : null; } catch (e) { return null; }
+    try {
+      const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || "null");
+      if (!b || !b.u || !b.k || !b.p) return null;
+      b.u = pcAddress(b.u);
+      return b;
+    } catch (e) { return null; }
   }
   function brainFetch(pathAndQuery, payload, ms) {
     const b = brain();
@@ -931,7 +1008,7 @@
         try { cfg = JSON.parse(x); return true; } catch (e) { return false; }
       });
       if (!cfg || !cfg.u || !cfg.k || (cfg.p !== "user" && cfg.p !== "dev")) return "Hmm, that code doesn't look right.";
-      return fetch(String(cfg.u).replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
+      return fetch(pcAddress(cfg.u).replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.ok) throw new Error("bad");
         try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ u: cfg.u, k: cfg.k, p: cfg.p, names: j.names || null, sched: j.notes >= 2 })); } catch (e) {}
         checkInbox();
@@ -1096,7 +1173,7 @@
             ["What did I tell you?", "what did i tell you"]
           ]
         : [
-            ["Moon " + next, "make the moon " + next],
+            play.skin === "dusk" ? ["Pink garden", "pink garden"] : ["Moon " + next, "make the moon " + next],
             ["Catch fireflies", "catch fireflies"],
             [play.night ? "Make it morning" : "Make it night", play.night ? "make it morning" : "make it night"],
             ["Blue garden", "blue garden"],
@@ -1238,7 +1315,7 @@
     const b = e.target.closest("button[data-go]");
     if (!b) return;
     const dest = b.getAttribute("data-go");
-    if (dest === "skin") { setSkin(play.skin === "blue" ? "pink" : "blue"); closeMenu(); return; }
+    if (dest === "skin") { setSkin(nextSkin()); closeMenu(); return; }
     if (dest === "catch") { go("home"); startGame(); return; }
     if (dest === "talk") { go("home"); if (playing) endGame(""); openThread(); return; }
     go(dest);
@@ -1396,8 +1473,35 @@
     return "You told me (" + agoStr(n.ts) + "): “" + n.text + "”";
   }
 
-  /* ============ feedback: type it or say it ============ */
-  var fbRecorder = null, fbChunks = [], fbRecording = false, fbRecTimer = null, fbRecStart = 0, fbStatusTimer = 0;
+  /* ============ a copy of everything on this phone (taking the icon off the Home Screen clears it) ============ */
+  function keepSay(msg) { const p = document.getElementById("keep-status"); if (p) { p.textContent = msg; p.hidden = false; } }
+  async function saveCopy() {
+    const all = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^dumpling/.test(k)) all[k] = localStorage.getItem(k); }
+    const name = "dumpling-" + todayStr() + ".txt", file = new File([JSON.stringify({ dumpling: 1, saved: Date.now(), all: all })], name, { type: "text/plain" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); keepSay("Keep that file safe 💗"); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = name; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    keepSay("Keep that file safe 💗");
+  }
+  async function loadCopy(file) {
+    let got = null;
+    try { got = JSON.parse(await file.text()); } catch (e) {}
+    const keys = got && got.dumpling === 1 && got.all ? Object.keys(got.all).filter(function (k) { return /^dumpling/.test(k) && typeof got.all[k] === "string"; }) : [];
+    if (!keys.length) { keepSay("That isn't a Dumpling copy."); return; }
+    // Only onto a phone with no notes of its own, so an old copy can never replace newer ones.
+    let mine = 0;
+    try { mine = (JSON.parse(localStorage.getItem("dumpling-letters-v1") || "{}").items || []).filter(function (n) { return !n.daily; }).length; } catch (e) {}
+    if (mine || history.some(function (m) { return m.who === "me"; })) { keepSay("This phone already has notes, so I left them alone."); return; }
+    try { keys.forEach(function (k) { localStorage.setItem(k, got.all[k]); }); }
+    catch (e) { keepSay("No room on this phone for that."); return; }
+    location.reload();
+  }
+
+  /* ============ old feedback: the box is gone (v52). Anything still waiting on a phone is sent from here. ============ */
   function loadFbQueue() {
     try {
       const raw = JSON.parse(localStorage.getItem(FB_QUEUE_KEY) || "[]");
@@ -1406,65 +1510,6 @@
   }
   function saveFbQueue(q) {
     try { localStorage.setItem(FB_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
-  }
-  function fbStatus(msg) {
-    if (!els.fbStatus) return;
-    clearTimeout(fbStatusTimer);
-    els.fbStatus.textContent = msg;
-    els.fbStatus.hidden = false;
-    fbStatusTimer = setTimeout(function () { els.fbStatus.hidden = true; }, 2600);
-  }
-  function fbRecLabel(text) { if (els.fbRecLabel) els.fbRecLabel.textContent = text; }
-  function queueFeedback(text, audio) {
-    const q = loadFbQueue();
-    q.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 8), ts: Date.now(), from: isDev() ? "dev" : "user", build: BUILD, text: text, audio: audio || null });
-    saveFbQueue(q);
-    // Saved on her phone either way; it goes to Braedon now or on the next try.
-    fbStatus("Got it 💌");
-    flushFeedbackQueue();
-  }
-  function onFbSend() {
-    const text = (els.fbText && els.fbText.value ? els.fbText.value : "").trim();
-    if (!text) { if (els.fbText) els.fbText.focus(); return; }
-    els.fbText.value = "";
-    els.fbText.blur();
-    queueFeedback(text, null);
-  }
-  async function onFbRec() {
-    // Tap to start, tap again to stop and send. No extra steps.
-    if (fbRecording) { try { fbRecorder.stop(); } catch (e) {} return; }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-      fbStatus("Mic isn't available here. Type it instead.");
-      return;
-    }
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { fbStatus("Mic is off for Dumpling. Type it instead."); return; }
-    fbChunks = [];
-    try { fbRecorder = new MediaRecorder(stream); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); fbStatus("Mic isn't available here. Type it instead."); return; }
-    fbRecorder.ondataavailable = function (ev) { if (ev.data && ev.data.size) fbChunks.push(ev.data); };
-    fbRecorder.onstop = function () {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      fbRecording = false;
-      clearInterval(fbRecTimer);
-      if (els.fbRec) els.fbRec.classList.remove("on");
-      fbRecLabel("Say it");
-      const ms = Date.now() - fbRecStart;
-      if (!fbChunks.length || ms < 1000) return; // an accidental tap, not a memo
-      const reader = new FileReader();
-      reader.onload = function () { queueFeedback("", reader.result); };
-      reader.readAsDataURL(new Blob(fbChunks, { type: fbRecorder.mimeType || "audio/webm" }));
-    };
-    fbRecorder.start();
-    fbRecording = true;
-    fbRecStart = Date.now();
-    if (els.fbRec) els.fbRec.classList.add("on");
-    fbRecLabel("0:00 · tap to send");
-    fbRecTimer = setInterval(function () {
-      const sec = Math.floor((Date.now() - fbRecStart) / 1000);
-      fbRecLabel(Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") + " · tap to send");
-      if (sec >= FB_MAX_SEC) { try { fbRecorder.stop(); } catch (e) {} }
-    }, 500);
   }
   async function fbGistFetch(method, body) {
     const token = localStorage.getItem(FB_TOKEN_KEY), id = localStorage.getItem(FB_GIST_KEY);
@@ -1796,7 +1841,7 @@
     // A new version swaps in only while the app is out of sight, and never over words still being typed or recorded.
     let had = !!navigator.serviceWorker.controller, waiting = false;
     function swap() {
-      if (!waiting || !document.hidden || busy || els.box.value.trim() || (els.fbText && els.fbText.value.trim()) || listening || fbRecording || (letters && letters.busy())) return;
+      if (!waiting || !document.hidden || busy || els.box.value.trim() || listening || (letters && letters.busy())) return;
       if (sessionStorage.getItem("dumpling-reloaded-" + BUILD)) return;
       sessionStorage.setItem("dumpling-reloaded-" + BUILD, "1");
       location.reload();

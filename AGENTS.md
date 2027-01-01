@@ -13,7 +13,7 @@ Read `docs/HANDOFF.md` before you touch code. Read `docs/REVERSING.md` before an
 - Static HTML, CSS, JS only. No React, Vue, Vite, Next, Tailwind-as-a-build, no bundler.
 - No backend. No accounts for her. No posting to social/X.
 - No outbound LLM, ever.
-- ONE exception to "no network calls" as of v25, Braedon's call: the Feedback tab sends whatever she types/records to a private GitHub gist, so an idea she has mid-use reaches Braedon instead of getting lost. Nothing else in the app calls out - chat, play state, and everything else stay 100% local. Do not widen this exception to any other tab or feature without Braedon saying so again.
+- ONE exception to "no network calls" as of v25, Braedon's call: (the box itself was removed in v52; only entries still waiting on a phone are sent) the Feedback tab sends whatever she types/records to a private GitHub gist, so an idea she has mid-use reaches Braedon instead of getting lost. Nothing else in the app calls out - chat, play state, and everything else stay 100% local. Do not widen this exception to any other tab or feature without Braedon saying so again.
 - No API key/token is ever committed to the repo or baked into a served file. The gist token is typed into Settings by Braedon and lives only in `localStorage` on his and her devices (see `dumpling-fb-token`). Never hardcode one.
 - Sandbox: moon/sky/skins, localStorage play state, firefly mini-game, chat replies from `app.js` dictionaries.
 - She must never leave the garden (no external links).
@@ -56,7 +56,7 @@ docs/        # handoff for humans and coding agents
 4. Merge to `master` when Braedon says so (never `--force`).
 5. Tell Braedon: same URL, **force-quit the home-screen icon** (swipe the app away, tap again). Safari refresh is not enough. Dock **icon art** only updates if she deletes the icon and Add-to-Home-Screen again.
 
-Current cache as of this handoff: **v=51**. `docs/STATE.md` always has the live number.
+Current cache as of this handoff: **v=52**. `docs/STATE.md` always has the live number.
 
 ## Before every merge: smoke test
 
@@ -68,9 +68,9 @@ Current cache as of this handoff: **v=51**. `docs/STATE.md` always has the live 
 - **No top-level `let`/`const` that startup code might touch before its line runs** (v40 crash). Startup runs near the top of `app.js`; module state declared further down must be `var` (or moved above startup).
 
 - **No blur** (v37, Braedon's call). No `backdrop-filter` anywhere. Use more solid backgrounds for readability instead.
-- **Full screen** (v37): status bar is `black-translucent`; keep the garden under the clock. Do not go back to opaque `black`.
+- **No blur at the top** (v52, Braedon's call; replaces v37's `black-translucent`): no `apple-mobile-web-app-status-bar-style` tag, plus the unpainted `#topbar` strip, which gives the bar its color. Give each garden its top color there. An icon added before v52 keeps the old bar until it is deleted and added again, which clears that phone: save a copy first (Settings).
 
-- Home is the **pink** garden (v32, Braedon's call). The night garden (`assets/skin-blue.webp`) is the opt-in dark theme. Floating Dumpling is **pink garden only**.
+- Home is the **lantern** garden (`dusk.webp`, skin `dusk`, v52, Braedon's call); the pink garden is kept for later and one tap away in the menu. Dumpling floats in both. New Year's (Dec 31 - Jan 6) shows in the lantern garden only; the other two keep Christmas. The night garden (`assets/skin-blue.webp`) is the opt-in dark theme. Floating Dumpling is **pink garden only**.
 - Theme colors for menus, screens and boxes live in `--ui-*` variables in `styles.css`. Pink is light; the night garden overrides them with a dark "midnight pink" set (same look, dark style). Style new UI with the variables, not a hard-coded color per skin.
 - `#garden` is full-bleed (`inset:0`) for **both** skins as of v24. `garden.webp` is a complete painted scene with its own sky baked in, not a foreground cutout — a short bottom-band container leaves a jarring hard seam against the flat CSS `#sky` gradient above it. Do not reintroduce a partial-height `#garden`. `moon.webp` shares `garden.webp`'s exact canvas/crop, so they must keep identical container CSS or the moon glow will drift out of alignment.
 - On blue, she talks to the **painted** dumpling: face bubble (`#speech`), her line fades at the top (`#said`). No stacked chat bubbles on blue.
