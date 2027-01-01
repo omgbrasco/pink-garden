@@ -65,7 +65,7 @@ What she sees when she opens the app:
 
 - **13** (notch) is the size to protect. **16 Pro** (Dynamic Island + home indicator) is the other target.
 - Viewport: `width=device-width, initial-scale=1, viewport-fit=cover`.
-- `apple-mobile-web-app-capable` + `black-translucent`.
+- `apple-mobile-web-app-capable`, no status-bar tag, and the `#topbar` strip (v52, see AGENTS.md).
 - Updates: force-quit the icon. Safari pull-to-refresh often lies.
 - Home-screen **icon bitmap** is cached by iOS until she deletes the icon and adds it again.
 - `webkitSpeechRecognition` is flaky or missing in iOS Safari. UI still shows the waveform; fallback is the keyboard mic. Do not add a cloud STT.

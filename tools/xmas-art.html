@@ -114,6 +114,10 @@ async function build() {
   small(g, 806, 512, 128, (t, x, y, w) => antlers(t, x, y, w, 5)); redNose(g, 778, 668, 14);
   H(667, 798, 82, -2, true);
   done["garden-xmas"] = g;
+  // 2b. Lantern garden layer: same canvas as dusk.webp.
+  const q = mk(768, 1792), Q = (x, y, w, deg, flip) => small(q, x, y, w, (t, tx, ty, tw) => hat(t, tx, ty, tw, deg, false, flip));
+  Q(134, 864, 84, -9); Q(252, 822, 88, -8); Q(385, 750, 110, -3, true); Q(531, 846, 88, 9, true); Q(664, 884, 76, 5, true);
+  done["dusk-xmas"] = q;
   // 3. Night garden layer: hat on the painted dumpling, snow on his rock.
   const n = mk(1536, 1024);
   snow(n, blobs([[330, 728, 110, 26, -9], [450, 742, 120, 36, -4], [590, 776, 120, 26, 3], [740, 782, 150, 24], [890, 772, 130, 28, -2], [1010, 746, 110, 36, 4], [1120, 752, 100, 28, 10], [1210, 786, 66, 24, 24], [520, 796, 44, 22], [820, 800, 60, 20], [1060, 782, 60, 26, 6]]), true, 24);

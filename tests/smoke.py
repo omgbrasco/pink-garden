@@ -56,7 +56,7 @@ async def phone(p, init, steps, label):
 async def season(p, when, on):
     """Christmas theme: on Dec 1 - Jan 6, gone after, and it never touches what's saved on the phone."""
     saved = {"dumpling-seen-v1": "999", "dumpling-note-day": when[:10],
-             "dumpling-play-v1": json.dumps({"moon": "teal", "sky": "", "night": True, "skin": "pink", "homePink36": True}, separators=(",", ":")),
+             "dumpling-play-v1": json.dumps({"moon": "teal", "sky": "", "night": True, "skin": "pink", "homePink36": True, "homeDusk52": True}, separators=(",", ":")),
              "dumpling-chat-v1": json.dumps([{"who": "me", "text": "hi", "t": 1}], separators=(",", ":")),
              "dumpling-list-v1": json.dumps([{"id": "a", "text": "milk", "done": False, "t": 1}], separators=(",", ":"))}
     b = await p.chromium.launch()
@@ -131,6 +131,40 @@ async def notes(p):
     finally:
         srv.kill(); await b.close(); shutil.rmtree(data, ignore_errors=True)
 
+async def garden(p, when, skin, want, moved=False):
+    """Which garden and which season a phone wears. New Year's is for the lantern garden; the others keep Christmas."""
+    b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"], service_workers="block"); pg = await c.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    await pg.clock.set_fixed_time(when)
+    st = {"skin": skin, "homePink36": True, **({} if moved else {"homeDusk52": True})}
+    await pg.add_init_script("localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-play-v1',%s)" % json.dumps(json.dumps(st)))
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
+    got = await pg.evaluate("[document.getElementById('garden-art').src.split('/').pop().split('.')[0], document.getElementById('xmas-art').hidden ? '' : document.getElementById('xmas-art').src.split('/').pop().split('.')[0], (document.querySelector('.ny') || {}).innerText || '']")
+    check([got[0], got[1]] == want[:2] and re.search(want[2], got[2].replace("\n", " ")) is not None, f"[garden {when[:10]} {skin}{' before v52' if moved else ''}] {got}")
+    check(not errs, f"[garden {when[:10]}] no page errors {errs[:2]}")
+    await b.close()
+
+async def keep(p):
+    """Save a copy, then put it back on an empty phone. A phone with its own notes refuses."""
+    b = await p.chromium.launch(); saved = {"dumpling-seen-v1": "999", "dumpling-list-v1": '[{"id":"a","text":"milk","done":false,"t":1}]', "dumpling-chat-v1": '[{"who":"me","text":"hi","t":1}]'}
+    async def fresh(st):
+        c = await b.new_context(**p.devices["iPhone 13"]); pg = await c.new_page()
+        await pg.add_init_script("if(!localStorage.length){const S=" + json.dumps(st) + ";for(const k in S)localStorage.setItem(k,S[k])}")
+        await pg.goto(URL); await pg.wait_for_timeout(900)
+        if await pg.evaluate("!document.getElementById('news').hidden"): await pg.click("#news-go")
+        await pg.click("#menu-btn"); await pg.click("[data-go=settings]"); return pg
+    one = await fresh(saved)
+    check(await one.evaluate("!document.getElementById('ideas') && !/feedback/i.test(document.getElementById('settings-screen').innerText)"), "no feedback box in Settings")
+    await one.evaluate("navigator.canShare = undefined")
+    async with one.expect_download() as d: await one.click("#keep-save")
+    path = await (await d.value).path()
+    two = await fresh({"dumpling-seen-v1": "999"}); await two.set_input_files("#keep-file", path); await two.wait_for_timeout(1200)
+    check(await two.evaluate("[localStorage.getItem('dumpling-list-v1'),localStorage.getItem('dumpling-chat-v1')]") == [saved["dumpling-list-v1"], saved["dumpling-chat-v1"]], "a saved copy goes back onto an empty phone")
+    mine = {**saved, "dumpling-chat-v1": '[{"who":"me","text":"newer","t":2}]'}
+    three = await fresh(mine); await three.set_input_files("#keep-file", path); await three.wait_for_timeout(600)
+    check("newer" in await three.evaluate("localStorage.getItem('dumpling-chat-v1')"), "a phone with its own notes is left alone")
+    await b.close()
+
 async def renamed(p):
     """A phone linked under the PC's old name asks for the new one."""
     b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"], service_workers="block"); pg = await c.new_page(); asked = []
@@ -148,7 +182,7 @@ async def main():
         await phone(p, "", [("hi", r".")], "brand new phone")
         await phone(p, "localStorage.setItem('dumpling-seen-v1','999')", [("add milk, eggs and bread to my list", r"milk.*eggs.*bread")], "note due today")
         await phone(p, "localStorage.setItem('dumpling-seen-v1','30')", [("what's on my list", r".")], "old version phone")
-        await phone(p, "localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-play-v1',JSON.stringify({skin:'blue',homePink36:true}))",
+        await phone(p, "localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-play-v1',JSON.stringify({skin:'blue',homePink36:true,homeDusk52:true}))",
                     [("pink garden", r"pink")], "night garden phone")
         await phone(p, f"localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-note-day',{today})", [
             ("how many days until christmas", r"days|today|tomorrow"),
@@ -174,7 +208,14 @@ async def main():
             on = await pg.evaluate("!!document.querySelector('studio-notes')")
             check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
             await b.close()
-        await asyncio.gather(maker(p), notes(p), renamed(p))
+        await asyncio.gather(maker(p), notes(p), renamed(p), keep(p))
+        await asyncio.gather(
+            garden(p, "2026-12-31T20:00:00", "dusk", ["dusk", "dusk-newyear", r"2027 4 hours to go"]),
+            garden(p, "2027-01-01T00:00:00", "pink", ["dusk", "dusk-newyear", r"2027 Happy New Year"], moved=True),
+            garden(p, "2027-01-07T12:00:00", "dusk", ["dusk", "", r"^$"]),
+            garden(p, "2027-12-10T12:00:00", "dusk", ["dusk", "dusk-xmas", r"^$"]),
+            garden(p, "2026-12-31T20:00:00", "pink", ["garden", "garden-xmas", r"^$"]),
+            garden(p, "2026-12-31T20:00:00", "blue", ["skin-blue", "night-xmas", r"^$"]))
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

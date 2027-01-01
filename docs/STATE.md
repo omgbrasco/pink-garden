@@ -6,7 +6,7 @@ Live: https://omgbrasco.github.io/pink-garden/
 
 Girlfriend gift. Fun/public. Not NSFW. Not Aria.
 
-Cache **v52** (`BUILD = 52`, SW `dumpling-v52`). v52: phones find the PC under its new name (`bscobambam-pc`). Server port there is 8797; 8787 is Aria. See CHANGELOG.
+Cache **v52** (`BUILD = 52`, SW `dumpling-v52`). v52: lantern garden is the default (skin `dusk`), New Year's theme Dec 31 - Jan 6, no feedback box, no top blur, save a copy in Settings. Phones find the PC under its new name (`bscobambam-pc`). Server port there is 8797; 8787 is Aria. See CHANGELOG.
 
 Cache **v51** (`BUILD = 51`, SW `dumpling-v51`). v51: home is for notes between the phones (`letters.js`, `dumpling-letters-v1`); chat is in ☰. The PC server needs `git pull` + restart for papers, stamps, later days and sealed notifications. See CHANGELOG.
 
