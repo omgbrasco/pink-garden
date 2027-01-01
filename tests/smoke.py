@@ -2,7 +2,7 @@
    python3 -m http.server 8765 &   then   python3 tests/smoke.py
 Fails if the app crashes on any kind of first open, or if a core command stops answering.
 Needs: pip install playwright && python -m playwright install chromium"""
-import asyncio, json, os, re, sys
+import asyncio, datetime, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 from playwright.async_api import async_playwright
 
 URL = os.environ.get("DUMPLING_URL", "http://localhost:8765/index.html")
@@ -43,6 +43,9 @@ async def phone(p, init, steps, label):
     for _ in range(4):
         if await pg.evaluate("!document.getElementById('news').hidden"):
             await pg.click("#news-go"); await pg.wait_for_timeout(250)
+    # Home is for notes; chat opens from the menu.
+    check(await pg.evaluate("document.body.classList.contains('letters') && document.getElementById('write').getBoundingClientRect().height > 40"), f"[{label}] home shows the write button")
+    await pg.click("#menu-btn"); await pg.click("[data-go=talk]"); await pg.wait_for_timeout(300)
     for say, expect in steps:
         await pg.fill("#box", say); await pg.press("#box", "Enter"); await pg.wait_for_timeout(1400)
         got = await pg.evaluate("[...document.querySelectorAll('#log .bot')].pop()?.textContent || document.getElementById('speech')?.textContent || ''")
@@ -89,6 +92,45 @@ async def maker(p):
     check(not out, f"nothing sent anywhere {out[:2]}")
     await b.close()
 
+async def notes(p):
+    """Two phones and the real server (no AI needed): a note goes out sealed, is opened, hearted, and nothing older changes."""
+    data = tempfile.mkdtemp(); shutil.copytree(os.path.join(ROOT, "server"), data, dirs_exist_ok=True, ignore=shutil.ignore_patterns("data", ".env"))
+    srv = subprocess.Popen(["node", os.path.join(data, "server.mjs")], stdout=subprocess.DEVNULL, env={**os.environ, "PORT": "8799", "KEY_USER": "ku", "KEY_DEV": "kd", "NAME_USER": "Her", "NAME_DEV": "Him", "ALLOW_ORIGINS": URL.split("/index")[0]})
+    for _ in range(100):  # a busy machine can take a while to start it
+        try: urllib.request.urlopen("http://127.0.0.1:8799/health", timeout=1).read(); break
+        except OSError: await asyncio.sleep(0.2)
+    b = await p.chromium.launch(); errs = []
+    old = {"dumpling-seen-v1": "999", "dumpling-note-day": datetime.date.today().isoformat(), "dumpling-list-v1": '[{"id":"a","text":"milk","done":false,"t":1}]',
+           "dumpling-chat-v1": json.dumps([{"who": "bot", "text": "💌 Him says: soup is ready", "t": 5}, {"who": "me", "text": "tell him thank you", "t": 6}, {"who": "bot", "text": "Sent to Him 💌", "t": 7}])}
+    async def open_phone(who):
+        c = await b.new_context(**p.devices["iPhone 13"]); pg = await c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        st = {**old, "dumpling-brain-v1": json.dumps({"u": "http://127.0.0.1:8799", "k": "k" + who[0], "p": who})}
+        await pg.add_init_script("if(!localStorage.length){const S=" + json.dumps(st) + ";for(const k in S)localStorage.setItem(k,S[k])}")
+        await pg.goto(URL); await pg.wait_for_timeout(3200); return pg
+    try:
+        him, her = await open_phone("dev"), await open_phone("user")
+        count = "document.querySelectorAll('#notes-wall .mini').length"
+        await her.click("#jar"); check(await her.evaluate(count) == 2, "[notes] notes already in the chat fill the jar")
+        await him.click("#write"); await him.fill("#wr-text", "hi you"); await him.click("[data-paper=mint]"); await him.click("#wr-send")
+        await him.click("#write"); await him.fill("#wr-text", "for later"); await him.click("[data-when=tomorrow]"); await him.click("#wr-send"); await him.wait_for_timeout(600)
+        await her.reload(); await her.wait_for_timeout(3200)
+        check(await her.evaluate("document.body.classList.contains('has-note') && document.getElementById('post-n').hidden"), "[notes] exactly one note waits; tomorrow's is held back")
+        await her.click("#post", force=True); await her.wait_for_timeout(1500)
+        check(await her.inner_text("#rd-text") == "hi you" and "mint" in await her.get_attribute("#rd-paper", "class"), "[notes] opens with its words and paper")
+        await her.click("#rd-heart"); await her.wait_for_timeout(500); await her.click("#rd-close")
+        await him.reload(); await him.wait_for_timeout(3200)
+        check("loved your note" in await him.inner_text("#thought"), "[notes] the heart comes back")
+        await her.reload(); await her.wait_for_timeout(3200)
+        check(not await her.evaluate("document.body.classList.contains('has-note')"), "[notes] an opened note does not come back")
+        now = await her.evaluate("Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))")
+        check(all(now.get(k) == v for k, v in old.items()), "[notes] chat, list and settings unchanged")
+        srv.kill()
+        await him.click("#write"); await him.fill("#wr-text", "pc is off"); await him.click("#wr-send"); await him.wait_for_timeout(800)
+        check(await him.evaluate("JSON.parse(localStorage.getItem('dumpling-letters-v1')).items.some(n=>n.text==='pc is off'&&!n.sent)"), "[notes] PC off: the note is kept to send later")
+        check(not errs, f"[notes] no page errors {errs[:2]}")
+    finally:
+        srv.kill(); await b.close(); shutil.rmtree(data, ignore_errors=True)
+
 async def main():
     static_checks()
     today = "new Date().toISOString().slice(0,10)"
@@ -122,7 +164,7 @@ async def main():
             on = await pg.evaluate("!!document.querySelector('studio-notes')")
             check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
             await b.close()
-        await maker(p)
+        await asyncio.gather(maker(p), notes(p))
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

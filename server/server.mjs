@@ -3,7 +3,10 @@
 //
 //   POST /chat   { phone, key, text, history:[{who,text}] }  -> { reply }
 //   POST /send   { phone, key, text }                        -> { ok }   (Dumpling-to-Dumpling message)
-//   GET  /inbox?phone=..&key=..                              -> { messages:[{from,text,ts}] } (and clears them)
+//                 optional: id, paper, stamp, heart, sealed (keeps the words out of the notification),
+//                 at (ms: hold it until then, then deliver and buzz)
+//   GET  /inbox?phone=..&key=..                              -> { messages:[{from,text,ts}] } (and clears them; keep=1 waits for /got)
+//   POST /got { phone, key, ids:[...] }                      -> { ok }   (the phone saved these)
 //   GET  /memory?phone=..&key=..                             -> { memory:[...] }  (what Dumpling remembers about this phone's person)
 //   POST /forget { phone, key }                              -> { ok }   (wipes it)
 //   POST /feedback { phone, key, entries:[...] }              -> { ok }   (Ideas tab; voice memos saved to data/voice/)
@@ -15,6 +18,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { loadOrMakeVapid, sendPush } from "./webpush.mjs";
 
@@ -46,6 +50,20 @@ async function buzz(phone, data) {
   }
   writeJson(pushFile(phone), keep);
 }
+
+function buzzNote(phone, m) {
+  buzz(phone, { title: "💌 " + m.from, body: m.sealed ? "left you a note. Open Dumpling to read it." : m.text });
+}
+// Notes held for a morning: buzz once when their time comes.
+setInterval(() => {
+  for (const phone of ["user", "dev"]) {
+    const box = readJson(inboxFile(phone), []), ready = box.filter(m => m.unbuzzed && m.at <= Date.now());
+    if (!ready.length) continue;
+    ready.forEach(m => { delete m.unbuzzed; });
+    writeJson(inboxFile(phone), box);
+    ready.forEach(m => buzzNote(phone, m));
+  }
+}, 30000).unref();
 
 function loadEnv(file) {
   if (!fs.existsSync(file)) return;
@@ -129,7 +147,7 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url, "http://x");
   try {
-    if (url.pathname === "/health") return send(res, 200, { ok: true, model: MODEL, names: NAMES, vapid: VAPID.publicKey }, origin);
+    if (url.pathname === "/health") return send(res, 200, { ok: true, model: MODEL, notes: 2, names: NAMES, vapid: VAPID.publicKey }, origin);
 
     // Notifications: a phone hands over its push subscription (or asks to drop it).
     if (url.pathname === "/push" && req.method === "POST") {
@@ -160,10 +178,20 @@ const server = http.createServer(async (req, res) => {
       if (!authed(b.phone, b.key)) return send(res, 401, { error: "nope" }, origin);
       const text = String(b.text || "").trim().slice(0, 500);
       if (!text) return send(res, 400, { error: "empty" }, origin);
-      const box = readJson(inboxFile(other(b.phone)), []);
-      box.push({ from: NAMES[b.phone], text, ts: Date.now() });
-      writeJson(inboxFile(other(b.phone)), box.slice(-50));
-      buzz(other(b.phone), { title: "💌 " + NAMES[b.phone], body: text });
+      const to = other(b.phone), box = readJson(inboxFile(to), []);
+      const id = String(b.id || "").replace(/[^\w-]/g, "").slice(0, 60) || crypto.randomUUID();
+      if (box.some(m => m.id === id)) return send(res, 200, { ok: true }, origin); // a retry
+      const at = +b.at > Date.now() ? Math.min(+b.at, Date.now() + 400 * 864e5) : 0;
+      const msg = { id, from: NAMES[b.phone], text, ts: at || Date.now() };
+      if (/^[a-z]{1,12}$/.test(b.paper || "")) msg.paper = b.paper;
+      if (Number.isInteger(b.stamp)) msg.stamp = b.stamp;
+      if (b.heart) msg.heart = String(b.heart).replace(/[^\w-]/g, "").slice(0, 60);
+      if (b.sealed) msg.sealed = true;
+      if (at) { msg.at = at; msg.unbuzzed = true; }
+      if (box.length >= 400) return send(res, 507, { error: "inbox full" }, origin); // the phone keeps it and tries again
+      box.push(msg);
+      writeJson(inboxFile(to), box);
+      if (!at) buzzNote(to, msg);
       return send(res, 200, { ok: true }, origin);
     }
 
@@ -212,9 +240,16 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/inbox" && req.method === "GET") {
       const phone = url.searchParams.get("phone"), key = url.searchParams.get("key");
       if (!authed(phone, key)) return send(res, 401, { error: "nope" }, origin);
-      const box = readJson(inboxFile(phone), []);
-      if (box.length) writeJson(inboxFile(phone), []);
-      return send(res, 200, { messages: box }, origin);
+      const box = readJson(inboxFile(phone), []), due = box.filter(m => !(m.at > Date.now()));
+      if (due.length && url.searchParams.get("keep") !== "1") writeJson(inboxFile(phone), box.filter(m => m.at > Date.now()));
+      return send(res, 200, { messages: due }, origin);
+    }
+    if (url.pathname === "/got" && req.method === "POST") {
+      const b = await body(req);
+      if (!authed(b.phone, b.key)) return send(res, 401, { error: "nope" }, origin);
+      const ids = new Set(Array.isArray(b.ids) ? b.ids : []);
+      writeJson(inboxFile(b.phone), readJson(inboxFile(b.phone), []).filter(m => !ids.has(m.id) || m.at > Date.now()));
+      return send(res, 200, { ok: true }, origin);
     }
 
     send(res, 404, { error: "not here" }, origin);

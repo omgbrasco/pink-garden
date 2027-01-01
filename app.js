@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 50;
+  const BUILD = 51;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -27,6 +27,11 @@
   // She sees the newest entry she hasn't seen yet, once. `show: "menu"` makes the last button open the menu.
   // `when` (optional) hides an entry outside its season.
   const NEWS = [
+    { v: 51, steps: [
+      ["I'm your mail dumpling now 💌", "See an envelope? Tap it. It's a note for you."],
+      ["Write one back", "Pick a paper, tap the stamp to change it."],
+      ["They all stay in the jar", "Want to chat? Tap ☰, then Talk to Dumpling."]
+    ] },
     { v: 49, when: isXmas, steps: [
       ["Happy holidays! 🎄", "I got a hat. So did my friends."]
     ] },
@@ -74,6 +79,7 @@
     return m === 11 || (m === 0 && d.getDate() <= 6);
   }
   function idleThought() {
+    if (letters && letters.pending()) return pick(["a note for you! 💌", "psst... 💌", "open it! open it!"]);
     if (isXmas() && Math.random() < 0.4) return pick(XMAS_THOUGHTS);
     const h = new Date().getHours();
     const hh = h < 5 ? h + 24 : h;
@@ -151,6 +157,21 @@
   let fbFlushing = false, fbFlushAgain = false;
   let holdUntil = 0; // keep a reminder on screen; idle chatter waits
   let newsItem = null, newsStep = 0;
+  // Notes are what the home screen is for (letters.js). Without that file the old chat home still works.
+  const letters = window.DumplingLetters ? window.DumplingLetters({
+    history: history, noteToOther: noteToOther, go: go, today: todayStr,
+    linked: function () { return !!brain(); },
+    canSchedule: function () { const b = brain(); return !!(b && b.sched); },
+    mine: function () { const b = brain(); return isDev() || !!(b && b.p === "dev"); },
+    to: function () { return !brain() && isDev() ? "her" : otherName(); },
+    daily: todaysNote,
+    dailySeen: function () { try { return localStorage.getItem(NOTE_KEY) === todayStr(); } catch (e) { return true; } },
+    markDaily: function () { try { localStorage.setItem(NOTE_KEY, todayStr()); } catch (e) {} },
+    send: function (msg) { return brainFetch("/send", msg, 15000); },
+    refresh: refreshNames,
+    hush: function () { hideThought(); hideSpeech(); },
+    say: function (text, ms) { holdUntil = Date.now() + (ms || 6000); if (play.skin === "blue") showSpeech(text, false, ms); else showThought(text, false, ms); }
+  }) : null;
   let kbGuess = false; // iOS gave no keyboard size: use a typical one so the "Say hi" box stays visible
 
   applyPlay();
@@ -165,7 +186,7 @@
   fitViewport();
   bumpStreak();
   flushFeedbackQueue();
-  if (!showNews()) showNote();
+  if (!showNews() && !letters) showNote();
   renderMenuCount();
   setTimeout(checkReminders, 1600);
   setInterval(checkReminders, 20000);
@@ -266,6 +287,17 @@
       if (document.activeElement !== els.box) document.body.classList.remove("chatting");
     }, 180);
   });
+  if (letters) {
+    letters.input.addEventListener("focus", function () {
+      kbGuess = false;
+      [120, 400].forEach(function (ms) { setTimeout(fitViewport, ms); });
+      setTimeout(function () {
+        const vv = window.visualViewport;
+        if (document.activeElement === letters.input && (!vv || window.innerHeight - vv.height < 80)) { kbGuess = true; fitViewport(); }
+      }, 800);
+    });
+    letters.input.addEventListener("blur", function () { kbGuess = false; [60, 400].forEach(function (ms) { setTimeout(fitViewport, ms); }); });
+  }
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
@@ -273,7 +305,7 @@
   // Dumpling floats just above the chat, so replies never sit on his face.
   (function trackChatHeight() {
     const chat = document.getElementById("chat");
-    if (!chat || !window.ResizeObserver) return;
+    if (letters || !chat || !window.ResizeObserver) return;
     new ResizeObserver(function () {
       document.documentElement.style.setProperty("--chat-h", (chat.offsetHeight + 4) + "px");
     }).observe(chat);
@@ -285,6 +317,7 @@
     document.body.classList.toggle("dev", isDev());
     const tag = document.getElementById("dev-tag");
     if (tag) tag.textContent = "DEV · v" + BUILD;
+    if (letters) letters.paint();
     // The studio notes button is for the dev phone only. A user phone never even loads the file.
     if (window.StudioNotes) window.StudioNotes.show(isDev());
     else if (isDev() && !document.getElementById("studio-notes-js")) {
@@ -338,7 +371,7 @@
     hideSpeech(); hideThought();
     if (els.said) els.said.hidden = true;
     els.log.innerHTML = "";
-    history.slice(-80).forEach(function (h) {
+    history.slice(letters ? 0 : -80).forEach(function (h) {
       const d = document.createElement("div");
       d.className = "bubble " + (h.who === "me" ? "me" : "bot");
       d.textContent = h.text;
@@ -581,6 +614,11 @@
 
   function add(who, text, extra) {
     if (extra !== "typing" && text) pushHistory(who, text);
+    if (letters && !threadOpen) {
+      // Home has no chat box: what he says (reminders, countdowns, game over) goes in his bubble.
+      if (extra !== "typing" && who !== "me") { if (play.skin === "blue") showSpeech(text, false, 12000); else showThought(text, false, 12000); }
+      return { remove: function () {} };
+    }
     if (play.skin === "blue" && !threadOpen) {
       if (extra === "typing") {
         showSpeech("", true);
@@ -603,9 +641,13 @@
     return d;
   }
   function trimLog() {
-    while (els.log.children.length > 80) els.log.removeChild(els.log.firstChild);
+    while (els.log.children.length > (letters ? HIST_MAX : 80)) els.log.removeChild(els.log.firstChild);
   }
   function hello() {
+    if (letters && letters.pending()) {
+      if (play.skin === "blue") showSpeech("a note for you! 💌", false, 12000); else showThought("a note for you! 💌", false, 12000);
+      return;
+    }
     if (play.skin === "blue") showSpeech("hi, i'm dumpling", false, 4500);
     else showThought("hi, i'm dumpling", false, 4500);
   }
@@ -700,7 +742,7 @@
       return addReminder(remind ? remind[1] : rememberTo[1]);
     }
     if (/\b(today'?s|my|daily|love)\s+note\b|^note[?!.]*$|note from braedon/i.test(t)) {
-      setTimeout(function () { if (threadOpen) closeThread(); showNote(true); }, 300);
+      setTimeout(function () { if (threadOpen) closeThread(); if (letters) letters.today(); else showNote(true); }, 300);
       return "💌 Here it is.";
     }
     const cd = countdownReply(t);
@@ -868,8 +910,10 @@
     fetch(b.u.replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.names) return;
       const cur = brain(); if (!cur) return;
+      cur.sched = j.notes >= 2; // this PC can hold a note until its morning
       cur.names = { user: String(j.names.user || "").slice(0, 30), dev: String(j.names.dev || "").slice(0, 30) };
       try { localStorage.setItem(BRAIN_KEY, JSON.stringify(cur)); } catch (e) {}
+      if (letters) letters.paint();
     }).catch(function () {});
   }
   setTimeout(refreshNames, 1500);
@@ -889,8 +933,9 @@
       if (!cfg || !cfg.u || !cfg.k || (cfg.p !== "user" && cfg.p !== "dev")) return "Hmm, that code doesn't look right.";
       return fetch(String(cfg.u).replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.ok) throw new Error("bad");
-        try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ u: cfg.u, k: cfg.k, p: cfg.p, names: j.names || null })); } catch (e) {}
+        try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ u: cfg.u, k: cfg.k, p: cfg.p, names: j.names || null, sched: j.notes >= 2 })); } catch (e) {}
         checkInbox();
+        if (letters) letters.paint();
         flushFeedbackQueue();
         return "Linked 🧠 I'm smarter now. Our chats go to Braedon's PC so I can remember things. Ask “what do you remember about me?” anytime, or say “forget everything”.";
       }).catch(function () { return "Couldn't reach my brain. Is Braedon's PC on?"; });
@@ -925,6 +970,9 @@
     }
     // "tell Braedon I'm home" / on his phone: "tell her I miss her"
     m = noteToOther(t);
+    if (m && brain() && letters) {
+      return letters.send(m[1]).then(function (n) { return n.sent ? "Sent to " + otherName() + " 💌" : "Got it 💌 I'll deliver it as soon as I can."; });
+    }
     if (m && brain()) {
       return brainFetch("/send", { text: m[1] }, 15000)
         .then(function () { return "Sent to " + otherName() + " 💌"; })
@@ -1009,8 +1057,14 @@
     const b = brain();
     if (!b || inboxBusy || document.hidden) return;
     inboxBusy = true;
-    brainFetch("/inbox?phone=" + encodeURIComponent(b.p) + "&key=" + encodeURIComponent(b.k), null, 15000)
+    brainFetch("/inbox?phone=" + encodeURIComponent(b.p) + "&key=" + encodeURIComponent(b.k) + (letters ? "&keep=1" : ""), null, 15000)
       .then(function (j) {
+        if (letters && j && Array.isArray(j.messages) && j.messages.length) {
+          letters.receive(j.messages);
+          // Saved on this phone now, so the PC can let go of them.
+          brainFetch("/got", { ids: j.messages.map(function (x) { return x && x.id; }).filter(Boolean) }, 15000).catch(function () {});
+          return;
+        }
         (j && j.messages || []).forEach(function (msg) {
           const line = "💌 " + (msg.from || "Someone") + " says: " + msg.text;
           if (play.skin === "blue" && !threadOpen) { pushHistory("bot", line); showSpeech(line, false, 12000); }
@@ -1062,7 +1116,7 @@
 
 
   function onStage(e) {
-    if (e.target.closest("#buddy") || e.target.closest("#hud") || e.target.closest("#menu-btn")) return;
+    if (e.target.closest("#buddy") || e.target.closest("#hud") || e.target.closest("#menu-btn") || e.target.closest("#dock") || e.target.closest("#post")) return;
     if (e.target.classList && e.target.classList.contains("firefly")) return;
     if (document.activeElement === els.box) els.box.blur();
     if (play.skin === "blue" && !playing) showSpeech("boop", false);
@@ -1118,7 +1172,9 @@
     }
   }
   function startGame() {
+    if (letters && threadOpen) closeThread();
     playing = true;
+    document.body.classList.add("playing-game");
     caught = 0;
     els.hud.hidden = false;
     els.hudScore.textContent = "0/" + NEED;
@@ -1143,6 +1199,7 @@
   function endGame(msg) {
     if (!playing) return;
     playing = false;
+    document.body.classList.remove("playing-game");
     els.hud.hidden = true;
     spawnFireflies(false);
     renderChips();
@@ -1157,6 +1214,7 @@
     if (screen !== "home" && playing) endGame("");
     if (screen === "chats") renderChats();
     if (screen === "list") renderList();
+    if (screen === "notes" && letters) letters.renderWall();
     if (screen === "home") setTimeout(checkReminders, 400);
     if (screen === "settings") { renderSettings(); flushFeedbackQueue(); }
     const sc = document.getElementById(screen + "-screen");
@@ -1182,6 +1240,7 @@
     const dest = b.getAttribute("data-go");
     if (dest === "skin") { setSkin(play.skin === "blue" ? "pink" : "blue"); closeMenu(); return; }
     if (dest === "catch") { go("home"); startGame(); return; }
+    if (dest === "talk") { go("home"); if (playing) endGame(""); openThread(); return; }
     go(dest);
   }
   function armSwipeClose() {
@@ -1261,7 +1320,7 @@
     const vv = window.visualViewport;
     const inner = window.innerHeight;
     const vis = vv ? vv.height : inner;
-    const focused = document.activeElement === els.box;
+    const focused = document.activeElement === els.box || (!!letters && document.activeElement === letters.input);
     // Keyboard height = the part of the screen the keyboard covers. Don't subtract visualViewport.offsetTop:
     // iOS 26 reports it > 0 while the screen isn't actually shifted, which cancelled the lift and left the
     // "Say hi" box hidden behind the keyboard (WebKit bug 297779). We keep the page at the top anyway.
@@ -1273,6 +1332,7 @@
     document.documentElement.style.setProperty("--app-h", h + "px");
     document.documentElement.style.setProperty("--kb", kb + "px");
     document.body.classList.toggle("kb", focused && kb > 80);
+    if (threadOpen && focused) setTimeout(function () { els.log.scrollTop = els.log.scrollHeight; }, 260); // after the slide, the newest message sits above the keyboard
   }
 
   /* ============ streak ============ */
@@ -1477,7 +1537,7 @@
     try { seen = parseInt(localStorage.getItem(SEEN_KEY) || "0", 10) || 0; } catch (e) {}
     const unseen = NEWS.filter(function (n) { return n.v > seen && (!n.when || n.when()); });
     if (!unseen.length) return false;
-    newsItem = unseen[unseen.length - 1];
+    newsItem = unseen[0]; // the newest one says what Dumpling is for now
     newsStep = 0;
     renderNewsStep();
     els.news.hidden = false;
@@ -1503,7 +1563,7 @@
       if (wasNote) localStorage.setItem(NOTE_KEY, todayStr());
       else localStorage.setItem(SEEN_KEY, String(BUILD));
     } catch (e) {}
-    if (!wasNote && showNote()) return;
+    if (!wasNote && !letters && showNote()) return;
     setTimeout(checkReminders, 500);
   }
 
@@ -1678,6 +1738,7 @@
   }
   function checkReminders() {
     if (els.news && !els.news.hidden) return;
+    if (letters && (letters.busy() || letters.pending())) return; // a note goes first; the reminder waits its turn
     if (document.body.getAttribute("data-tab") !== "home" || document.visibilityState === "hidden") return;
     if (countdownNudge()) return;
     const list = loadList(), now = Date.now();
@@ -1735,7 +1796,7 @@
     // A new version swaps in only while the app is out of sight, and never over words still being typed or recorded.
     let had = !!navigator.serviceWorker.controller, waiting = false;
     function swap() {
-      if (!waiting || !document.hidden || busy || els.box.value.trim() || (els.fbText && els.fbText.value.trim()) || listening || fbRecording) return;
+      if (!waiting || !document.hidden || busy || els.box.value.trim() || (els.fbText && els.fbText.value.trim()) || listening || fbRecording || (letters && letters.busy())) return;
       if (sessionStorage.getItem("dumpling-reloaded-" + BUILD)) return;
       sessionStorage.setItem("dumpling-reloaded-" + BUILD, "1");
       location.reload();
