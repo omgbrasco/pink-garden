@@ -131,6 +131,16 @@ async def notes(p):
     finally:
         srv.kill(); await b.close(); shutil.rmtree(data, ignore_errors=True)
 
+async def renamed(p):
+    """A phone linked under the PC's old name asks for the new one."""
+    b = await p.chromium.launch(); c = await b.new_context(**p.devices["iPhone 13"], service_workers="block"); pg = await c.new_page(); asked = []
+    async def pc(r): asked.append(r.request.url.split("/")[2].split(".")[0]); await r.abort()
+    await pg.route("**/*.ts.net/**", pc)
+    await pg.add_init_script("localStorage.setItem('dumpling-seen-v1','999');localStorage.setItem('dumpling-brain-v1',JSON.stringify({u:'https://braedons-pc.tail00830a.ts.net',k:'x',p:'user'}))")
+    await pg.goto(URL); await pg.wait_for_timeout(3200)
+    check(set(asked) == {"bscobambam-pc"}, f"a phone linked under the PC's old name uses the new one {set(asked)}")
+    await b.close()
+
 async def main():
     static_checks()
     today = "new Date().toISOString().slice(0,10)"
@@ -164,7 +174,7 @@ async def main():
             on = await pg.evaluate("!!document.querySelector('studio-notes')")
             check(on == (role == "dev") and any("notes.js" in u for u in asked) == on, f"notes button on a {role} phone: {on}")
             await b.close()
-        await asyncio.gather(maker(p), notes(p))
+        await asyncio.gather(maker(p), notes(p), renamed(p))
     print(f"\n{'ALL GOOD' if not fails else str(len(fails)) + ' FAILED'}")
     sys.exit(1 if fails else 0)
 

@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const BUILD = 51;
+  const BUILD = 52;
   const PLAY_KEY = "dumpling-play-v1";
   const HIST_KEY = "dumpling-chat-v1";
   const HIST_MAX = 300;
@@ -875,8 +875,15 @@
 
   /* ============ brain: real AI on Braedon's PC (server/). Off until this phone is linked. ============ */
   var chatty = false;
+  // Braedon's PC got a new name when Windows was set up again. Phones linked before that saved the old one.
+  function pcAddress(u) { return String(u).replace("//braedons-pc.tail00830a.ts.net", "//bscobambam-pc.tail00830a.ts.net"); }
   function brain() {
-    try { const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || "null"); return b && b.u && b.k && b.p ? b : null; } catch (e) { return null; }
+    try {
+      const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || "null");
+      if (!b || !b.u || !b.k || !b.p) return null;
+      b.u = pcAddress(b.u);
+      return b;
+    } catch (e) { return null; }
   }
   function brainFetch(pathAndQuery, payload, ms) {
     const b = brain();
@@ -931,7 +938,7 @@
         try { cfg = JSON.parse(x); return true; } catch (e) { return false; }
       });
       if (!cfg || !cfg.u || !cfg.k || (cfg.p !== "user" && cfg.p !== "dev")) return "Hmm, that code doesn't look right.";
-      return fetch(String(cfg.u).replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
+      return fetch(pcAddress(cfg.u).replace(/\/+$/, "") + "/health").then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.ok) throw new Error("bad");
         try { localStorage.setItem(BRAIN_KEY, JSON.stringify({ u: cfg.u, k: cfg.k, p: cfg.p, names: j.names || null, sched: j.notes >= 2 })); } catch (e) {}
         checkInbox();

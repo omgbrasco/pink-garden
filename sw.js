@@ -1,4 +1,4 @@
-const VER = "dumpling-v51";
+const VER = "dumpling-v52";
 const V = VER.replace("dumpling-v", "");
 const PRECACHE = [
   "./",
